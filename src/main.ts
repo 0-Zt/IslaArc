@@ -3,7 +3,7 @@ import { on } from './core/events';
 import {
   renderer, scene, camera, controls, resize, render, flyTo, cancelFly, lockPixelRatio, benchRender, setGfx, sun, placeSun, applyTime, adaptResolution, tickShadows, pixelRatio, focusOn, gfx, tickFly,
 } from './render/renderer';
-import { N, setMap, generate, buildTerrain, rebuildDeco, worldGroup, tileAt, tileUnder, landTiles, walkable, grove, terrainDrawCalls, type Tile } from './world/island';
+import { N, setMap, generate, buildTerrain, setGroundStage, rebuildDeco, worldGroup, tileAt, tileUnder, landTiles, walkable, grove, terrainDrawCalls, type Tile } from './world/island';
 import { plantIsland, clearTrees, tickTrees, tickLeaves, treeDrawCalls, trees } from './world/trees';
 import { placeRocks, tickRocks, rocks } from './world/rocks';
 import { tickParticles, puff } from './world/particles';
@@ -14,19 +14,21 @@ import { openFlame, openSheet } from './ui/sheets';
 import { unlockAudio, setSound, sfx, tickAmbience } from './audio/sfx';
 import { nightK } from './render/daynight';
 import { tickDay, refreshDay, phaseName, minutesToNight, isNight, waitForNight, waitingNight } from './render/daynight';
+import { tickNeighbors, clearNeighbors, neighbors, greet, NEIGHBORS } from './game/neighbors';
+import { islandStage, STAGES } from './game/stage';
 import { tickLife, clearLife, speak } from './game/life';
 import { seedXp, addXp, figLevel, figProgress, lookOf, perkOf } from './game/growth';
 import { S, setState, freshState, loadSave, save, hasSave, clearSave, DATA } from './game/state';
 import { crew, spawnCrew, clearCrew, updateCrew, bfs, occupied, order, selected, select, cheer, regrow, makeFigure, animFigure } from './game/crew';
 import * as THREE from 'three';
-import { buildings, createBuilding, clearBuildings, tickBuildings, cancelPlace, saved, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, place } from './game/buildings';
+import { buildings, createBuilding, clearBuildings, tickBuildings, cancelPlace, refreshStage, saved, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, place } from './game/buildings';
 import { spawnGrove, tickGrove, ancients, mound } from './game/grove';
 import { onTreeFallen, tickForest, clearForest, setOccupiedTest, restoreForest, markForestZone, buildForestEdge, forestStats, growing } from './game/forest';
 import { restorePaths, restoreMarks, clearMarks, exitMarkMode, marks } from './game/marks';
 import { restoreExpansions, restoreSites, clearSites, exitExpandMode, pulseMarkers, sites, startSite } from './game/expansion';
 import { startInvention } from './game/production';
 import { checkGoals } from './game/goals';
-import { initProgress, checkAchievements } from './game/progress';
+import { initProgress, checkAchievements, addStars } from './game/progress';
 import { fillBoard } from './game/board';
 import { restoreBeach, clearBeach, tickBeach } from './game/beach';
 import { $, initHUD, refreshHUD, toast, chapterCard, banner } from './ui/hud';
@@ -42,7 +44,7 @@ import './game/economy';
 import { capOf } from './game/state';
 import { caveDebugMap } from './game/cave';
 import { tickCave, caveActive, enterCave, exitCave, caveAct, caveState, caveDebugFloor, switchLeader, tapCell, caveStepDir, caveFace, caveHold } from './game/cave';
-import { placeCaveMouth, tickCaveMouth, mouth, mouthTap } from './game/cavemouth';
+import { buildPeak, openPath, placeCaveMouth, tickCaveMouth, mouth, mouthTap } from './game/cavemouth';
 import { tickIslandLife } from './world/zonelife';
 import { setExitPoint, enterZone, zoneId, ardSave, caveWarp, hondoSave } from './game/cave';
 import { tickTrader, trade, offers, traderHere } from './game/trader';
@@ -59,18 +61,19 @@ $('scene').appendChild(renderer.domElement);
 renderer.info.autoReset = false;
 setOccupiedTest(occupied);
 
-let grownUp = false;
+let grownUp = false, stageNow = 1;
 function newGame(state: typeof S | null) {
   exitCave(true); cancelPlace(); closeSheet(); exitExpandMode(); exitMarkMode(); clearFishing(); clearRaft(); clearSites(); clearMarks(); clearRuins(); clearBeach();
   clearCrew(); clearBuildings(); clearForest(); clearLabels();
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
   clearTrees();
-  clearLife();
+  clearLife(); clearNeighbors();
   setState(state || freshState());
   grownUp = seedXp();        // older saves: the team already has experience
   setMap(S.map);
   generate(SEED);
   buildIslet(SEED);          // the ruins islet, far out to sea
+  buildPeak();               // the volcano, on its own black coast to the north
   plantIsland(SEED);
   spawnGrove();
   placeRocks(SEED, S.map === 2 ? 7 : 5);
@@ -78,6 +81,7 @@ function newGame(state: typeof S | null) {
   restorePaths();
   restoreForest(T);          // felled trees stay felled, cleared stumps stay cleared
   restoreExpansions();       // land the player added
+  setGroundStage(stageNow = islandStage());
   buildTerrain();
   updateWater();
   restoreSites();
@@ -97,6 +101,7 @@ function newGame(state: typeof S | null) {
   if (S.flags.musgoFree && grove) spawnCrew('musgo', grove.center);
   if (S.ruins.awake && brasaSpot()) spawnCrew('brasa', brasaSpot()!);
   if (S.crew.includes('marea')) { const p = pierTile(); if (p) spawnCrew('marea', p); }
+  openPath(start, bfs);
   checkReach(start, bfs, true);
   controls.target.set(start.wx, 0.5, start.wz);
   camera.position.set(start.wx + 18, 18, start.wz + 18);
@@ -111,6 +116,7 @@ let running = false;
 function startGame(state: typeof S | null) {
   controls.autoRotate = false; document.body.classList.remove('titled');
   newGame(state); $('title').hidden = true; running = true; persist();
+  if (S.flags.volcanCrece) { S.flags.volcanCrece = false; setTimeout(() => toast('La montaña creció: el volcán ahora está en la costa norte, con su propia puerta.'), 4600); }
   if (grownUp) setTimeout(() => toast('Tus figuras ya traen experiencia de todo lo vivido. Míralas en el Diario, en Equipo.'), 1200);
 }
 const persist = () => save(saved());
@@ -125,6 +131,17 @@ on('figureUp', (id: CharId, level: number) => {
   const wait = Math.max(0, upAt - performance.now()); upAt = performance.now() + wait + 3900;   // two at once take turns
   setTimeout(() => { sfx('level'); banner(`¡${CHAR_DEFS[id].name}, nivel ${level}!`, lookOf(id, level), perkOf(id, level) || 'Más vida y manos más rápidas'); }, wait);
   persist(); refreshHUD();
+});
+/* the island passes to its next stage: camp, village, town, city */
+on('levelUp', () => {
+  const s = islandStage(); if (s <= stageNow) return;
+  stageNow = s; setGroundStage(s); buildTerrain(); rebuildDeco(); refreshStage();
+  const wait = Math.max(0, upAt - performance.now()); upAt = performance.now() + wait + 3900;
+  setTimeout(() => { sfx('level'); cheer(2.2); banner(`¡Tu isla ya es ${['', 'una aldea', 'un pueblo', 'una ciudad de arcilla'][s - 1]}!`, ['', 'Las figuras ya la llaman casa', 'Faroles dobles y senderos de adoquines', 'Mosaicos en los senderos y faroles dorados'][s - 1], `Etapa ${s} de ${STAGES.length}`); }, wait);
+});
+on('neighbor', (d: { name: string; hello: string; trade: string }) => {
+  const wait = Math.max(0, upAt - performance.now()); upAt = performance.now() + wait + 3900;
+  setTimeout(() => { sfx('solve'); banner('¡Llegó un vecino!', d.name, d.hello); }, wait); persist();
 });
 on('built', () => persist());
 on('placed', () => persist());
@@ -250,6 +267,7 @@ function frame(now: number) {
   const dt = Math.min(0.05, raw); T += dt;
   if (running) { tickDay(dt); S.time += dt; saveAcc += dt; if (saveAcc > DATA.BALANCE.saveEverySeconds) { saveAcc = 0; persist(); } }
   tickLife(dt, running && !caveActive());
+  if (running && !caveActive()) tickNeighbors(dt, T);
   updateCrew(dt, T);
   tickTrees(dt, T, t => onTreeFallen(t, T));
   tickForest(T);
@@ -292,10 +310,10 @@ if (location.hash === '#debug') {
     get S() { return S; }, crew, buildings, trees, rocks, ancients, get mound() { return mound; }, grove: () => grove,
     renderer, camera, controls, order, tileAt, landTiles, checkGoals, pixelRatio,
     drawCalls: () => ({ terrain: terrainDrawCalls(), trees: treeDrawCalls(), frame: renderer.info.render.calls }),
-    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); tickLife(0.05, running && !caveActive()); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
+    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); tickLife(0.05, running && !caveActive()); if (running && !caveActive()) tickNeighbors(0.05, T); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
     screen: (x: number, y: number, z: number) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); const v = camera.position.clone().set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
     scene, sites, marks, refreshDay, ruinCenter: () => ruinCenter, fillBoard, spawnCrew, rebuildBrazier, lightFlame, buildHit, openFlame, lockPixelRatio, benchRender, setGfx, sun, updateCrew, tickTrees, tickLabelsFn: tickLabels, growing, forestStats, onTap, debugPick, tickLabels, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, openSheet, cheer, select, pointerTarget, sheetOpen, isNight, startSite, startInvention, ruinSlots, persist, cancelFly, startSailing, fishHere, goBack, sailState, DEEP, sailTo: (x: number, z: number) => { const r = new THREE.Raycaster(); r.ray.origin.set(x, 5, z); r.ray.direction.set(0, -1, 0); return sailTap(r); }, startFishing, stopFishing, castAt, fishState, useBait, fishShadows, bestShadow, waitForNight, waitingNight, startUpgrade, levelOf, capOf, nextGoal: () => GOALS[S.goal]?.id || null, achs: () => S.ach,
-    addXp, figLevel, figProgress, speak, regrow, makeFigure, animFigure,
+    neighbors, greet, NEIGHBORS, islandStage, addStars, addXp, figLevel, figProgress, speak, regrow, makeFigure, animFigure,
     enterCave, exitCave, caveAct, caveState, caveDebugFloor, tapCell, caveStepDir, caveFace, caveHold, caveActive, mouthTap, blowShell, switchLeader, enterZone, zoneId, battleState, battleChoose, battleMoves, archTap, ardSave, caveWarp, hondoSave, caveDebugMap, trade, offers, traderHere, chapterCard, banner, toast, mouth: () => mouth && { i: mouth.tile.i, j: mouth.tile.j, open: mouth.open, x: mouth.tile.wx, z: mouth.tile.wz },
   };
 }

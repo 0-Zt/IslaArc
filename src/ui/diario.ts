@@ -9,6 +9,8 @@ import { INV } from '../game/production';
 import { ITEMS, sizeLabel } from '../game/fishing';
 import { XICON } from './hud';
 import { portrait } from './portraits';
+import { NEIGHBORS, livesHere } from '../game/neighbors';
+import { islandStage, nextStageLevel, STAGES } from '../game/stage';
 import { figProgress, lookOf, perkOf, worksAlone, setWorksAlone, MAX_LEVEL } from '../game/growth';
 
 /* The island's diary: the route by chapters, the notice board requests and the achievements. */
@@ -27,9 +29,10 @@ const MEDAL = ['#8a8478', '#c8844a', '#c8ccd4', '#f2c14e'];
 function levelCard() {
   const p = levelProgress();
   const next = LEVELS[p.level];
-  return `<div class="dlevel"><div class="dlv"><small>Nivel de isla</small><b>${p.level}</b></div>
+  const nl = nextStageLevel(), st = nl ? ` · ${STAGES[islandStage()]} en el nivel ${nl}` : '';
+  return `<div class="dlevel"><div class="dlv"><small>Nivel de isla</small><b>${p.level}</b><small>${STAGES[islandStage() - 1]}</small></div>
     <div class="dlinfo"><div class="dbar"><i style="width:${Math.round(p.k * 100)}%"></i></div>
-    <small>${p.to ? `${S.stars} / ${p.to} ${STAR} · próximo: ${next.text}` : `${S.stars} ${STAR} · nivel máximo por ahora`}</small></div></div>`;
+    <small>${p.to ? `${S.stars} / ${p.to} ${STAR} · próximo: ${next.text}${st}` : `${S.stars} ${STAR} · nivel máximo por ahora`}</small></div></div>`;
 }
 
 /* The route, kept short: a row of chapter blocks, and inside the chapter a row of stage
@@ -151,6 +154,8 @@ function equipo() {
     const face = has && ['arci', 'musgo', 'brasa', 'marea'].includes(f.id) ? portrait(f.id as any) : '';
     h += `<div class="row${has ? '' : ' dim'}${grows ? ' growr' : ''}"><div class="dmedal" style="background:${face ? `radial-gradient(circle at 50% 30%,#fff8ea,${f.color} 140%)` : f.color};color:#fff">${face ? `<img src="${face}" alt="">` : has ? f.name[0] : '?'}</div><div class="info"><b>${has ? f.name : '???'} · ${has ? f.skill : 'habilidad oculta'}</b><small>${has ? f.desc : f.how}${field}${up}</small>${grows ? growCard(f.id) : ''}</div></div>`;
   }
+  h += '<h3>Vecinos</h3>';
+  for (const n of NEIGHBORS) { const has = livesHere(n.id); h += `<div class="row${has ? '' : ' dim'}"><div class="dmedal" style="background:${n.color};color:#fff">${has ? n.name[0] : '?'}</div><div class="info"><b>${has ? n.name : 'Alguien que podría venir'}</b><small>${has ? n.trade : n.how}</small></div></div>`; }
   h += `<h3>Inventos (${Object.keys(S.inv).length}/${Object.values(INV).filter(d => !d.locked).length})</h3>`;
   const made = Object.keys(S.inv).filter(k => S.inv[k]);
   h += made.length ? `<p>${made.map(k => INV[k].name).join(' · ')}</p>` : '<p style="color:var(--muted)">Construye el taller (después del aserradero) para inventar mejoras.</p>';

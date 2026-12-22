@@ -32,7 +32,7 @@ function blades(x: CanvasRenderingContext2D, r: Rng, n: number, w: number, h: nu
   for (let k = 0; k < n; k++) { const X = Math.floor(r() * w), Y = 1 + Math.floor(r() * (h - 1)); px(x, X, Y, PAL.gDark); px(x, X, Y - 1, PAL.gLight); }
 }
 
-type Side = 'grass' | 'dirt' | 'path' | 'sand' | 'stone' | 'wood';
+type Side = 'ash' | 'grass' | 'dirt' | 'path' | 'sand' | 'stone' | 'wood';
 type Draw = (x: CanvasRenderingContext2D, r: Rng, w: number, h: number) => void;
 export const TILE_DEFS: Record<string, { name: string; side: Side; draw: Draw }> = {
   pasto: { name: 'Pasto', side: 'grass', draw: (x, r, w, h) => { field(x, w, h, PAL.grass, r, 5); blades(x, r, 9, w, h); } },
@@ -81,6 +81,19 @@ export const TILE_DEFS: Record<string, { name: string; side: Side; draw: Draw }>
     for (let k = 0; k < 6; k++) { const X = Math.floor(r() * w), Y = Math.floor(r() * h); px(x, X, Y, '#b4aea2'); }
     for (let k = 0; k < 7; k++) { const e = r() < 0.5, X = e ? 7 : Math.floor(r() * w), Y = e ? Math.floor(r() * h) : 7; px(x, X, Y, r() < 0.6 ? '#4e8a3a' : '#63a348'); }
     let X = Math.floor(r() * 6) + 1, Y = Math.floor(r() * 6) + 1; for (let s = 0; s < 4; s++) { px(x, X, Y, '#5e584f'); X += 1; Y += r() < 0.5 ? 1 : 0; }
+  } },
+  // paths of the town: clay cobbles; of the city: glazed tiles laid in a pattern
+  adoquin: { name: 'Adoquines', side: 'path', draw: (x, r, w, h) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const row = Math.floor(j / 4), o = row % 2 ? 2 : 0, e = j % 4 === 3 || (i + o) % 5 === 4; px(x, i, j, e ? '#8a6a4a' : (Math.floor((i + o) / 5) * 7 + row * 3) % 4 === 0 ? pick(r, ['#c88a60', '#bf8056']) : pick(r, ['#d8b48a', '#cfa87c', '#dcbc94'])); }
+  } },
+  mosaico: { name: 'Mosaico', side: 'stone', draw: (x, r, w, h) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = i % 8, b = j % 8, d = Math.abs(a - 3.5) + Math.abs(b - 3.5); px(x, i, j, a === 7 || b === 7 ? '#c0a07a' : d < 2 ? '#c8704a' : d < 3 ? '#dcae7c' : pick(r, ['#ead6ae', '#e2cca0', '#eedcb8'])); }
+  } },
+  // black sand and cinders at the foot of the volcano
+  ceniza: { name: 'Ceniza', side: 'ash', draw: (x, r, w, h) => {
+    field(x, w, h, ['#6a5c54', '#5f524b', '#75675e', '#554943'], r, 4);
+    for (let k = 0; k < 12; k++) px(x, Math.floor(r() * w), Math.floor(r() * h), r() < 0.5 ? '#463b36' : '#8a7b70');
+    for (let k = 0; k < 2; k++) if (r() < 0.4) { const X = Math.floor(r() * 14), Y = Math.floor(r() * 14); px(x, X, Y, '#a8563a'); px(x, X + 1, Y, '#7a4030'); }
   } },
 };
 
@@ -135,6 +148,10 @@ const SIDE_TEX = {
   sand: sideTex(123, (x, r, w, h) => {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x, i, j, j < 3 ? pick(r, ['#ecd49a', '#e4ca8c', '#dcc084']) : j > 5 ? '#8a6a44' : pick(r, ['#c8a870', '#b89860', '#a88850']));
     for (let i = 0; i < w; i++) if (r() < 0.4) px(x, i, 3, '#dcc084');
+  }),
+  ash: sideTex(151, (x, r, w, h) => {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x, i, j, j === 0 ? '#75675e' : j > 5 ? '#3a302b' : pick(r, ['#54463f', '#4a3d37', '#5f5049']));
+    for (let k = 0; k < 5; k++) px(x, Math.floor(r() * w), 2 + Math.floor(r() * 4), '#85766c');
   }),
   under: sideTex(99, (x, r, w, h) => {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x, i, j, pick(r, ['#7a4c2c', '#6a4226', '#74482a', '#80522f']));

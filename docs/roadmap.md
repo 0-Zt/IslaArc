@@ -307,7 +307,18 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Partidas anteriores:** el equipo parte con 45 de experiencia por capítulo terminado.
 - Código: `src/game/growth.ts` y `src/game/life.ts`; números en `src/data/growth.json`, frases en `src/data/lines.json`. Pruebas automáticas en `pruebas/`.
 
+## La isla crece (v0.25)
+
+- **El volcán es una montaña:** antes era un montículo del tamaño de una figura, perdido entre los árboles. Ahora se levanta en su propia costa negra al norte, unas cinco veces más alto que una figura, con cráter, dos ríos de lava y humo. Al pie está **la puerta de los Alfareros**: marco de piedra clara, dos fuegos y rocas que la tapan hasta que se despeja con el pico.
+- **Partidas anteriores:** el volcán se instala solo en un tramo libre de mar al norte, sin tocar edificios ni parcelas, y recuerda su lugar. Siempre queda un paso a pie.
+- **Edificios que cambian con cada nivel:** casa de dos pisos con balcón; horno doble y luego la forja negra y dorada; almacén con altillo y luego silo con reloj; aserradero con rueda grande; muelle con toldo y banderas.
+- **Etapas de la isla:** campamento, aldea (nivel 4), pueblo (nivel 7: adoquines y faroles dobles) y ciudad de arcilla (nivel 10: mosaicos y faroles dorados). Los niveles 8 y 9 ahora dan premio.
+- **Dos vecinos:** **Tuca**, la hormiga cargadora (con almacén y tres puestos), lleva 3 materiales por viaje; **Pinza**, el cangrejo guardián (muelle nivel 2), abre las cajas de la playa y avisa de botellas y del barco. Se ven en Diario → Equipo → Vecinos.
+- Código: `src/assets/volcano.ts`, `src/game/cavemouth.ts`, `src/game/neighbors.ts`, `src/game/stage.ts`.
+
 ## Pendiente
+
+- **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.
 
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.

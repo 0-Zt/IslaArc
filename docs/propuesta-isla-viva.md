@@ -1,6 +1,6 @@
 # Propuesta: la isla viva
 
-Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; las propuestas 1 y 2 están hechas en la v0.24. Lo demás espera decisión.
+Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; las propuestas 1 y 2 están hechas en la v0.24, y la 3 y los dos primeros vecinos de la 4, en la v0.25. Lo demás espera decisión.
 
 ## Lo que encontró la revisión
 
@@ -13,8 +13,8 @@ Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026)
 | Rendimiento | Los árboles son la mayor parte de los triángulos | Pendiente |
 | Figuras | Nunca cambian: misma vida en combate, misma fuerza y mismo aspecto del capítulo 1 al 13 | Arreglado (v0.24) |
 | Figuras | Sin una orden se quedan quietas con «zzz» | Arreglado (v0.24) |
-| Edificios | Subir de nivel solo agrega un banderín | Propuesta 3 |
-| Isla | Fuera del equipo y los ayudantes, no vive nadie en ella | Propuesta 4 |
+| Edificios | Subir de nivel solo agrega un banderín | Arreglado (v0.25) |
+| Isla | Fuera del equipo y los ayudantes, no vive nadie en ella | Dos vecinos (v0.25) |
 | Pruebas | Las pruebas automáticas no están guardadas en el repositorio | Las dos de la v0.24 ya están en `pruebas/`; faltan los capítulos |
 
 ## 1. Figuras que crecen (hecho, v0.24)
@@ -43,13 +43,13 @@ No necesita internet ni un modelo de lenguaje. Cada figura libre puntúa varias 
 - **Personalidad:** Arci busca obras, Musgo cuida árboles, Brasa se queda cerca del horno, Marea va a la orilla.
 - **Control:** un interruptor por figura, «Trabajar por su cuenta».
 
-## 3. Una isla que crece a la vista
+## 3. Una isla que crece a la vista (hecho, v0.25; faltan los senderos solos)
 
 - **Cada nivel cambia el edificio:** segundo piso, chimenea, toldo, jardín, luces.
 - **Etapas de la isla:** campamento, aldea, pueblo, ciudad de arcilla. Cada etapa cambia el muelle, los faroles y la plaza.
 - **Senderos que aparecen solos** donde las figuras caminan mucho.
 
-## 4. Vecinos con un oficio
+## 4. Vecinos con un oficio (hormiga y cangrejo hechos, v0.25)
 
 Personajes pequeños con una sola tarea clara, movidos por la misma IA. Llegan cuando la isla cumple algo.
 
@@ -79,6 +79,6 @@ Personajes pequeños con una sola tarea clara, movidos por la misma IA. Llegan c
 | Versión | Qué trae | Por qué en ese lugar |
 | --- | --- | --- |
 | v0.24 (hecho) | Figuras que crecen y con vida propia (1 y 2) | Es lo que más cambia el juego y la base de los vecinos |
-| v0.25 | Isla que crece y los dos primeros vecinos (3 y 4) | Usa la IA ya probada |
+| v0.25 (hecho) | Isla que crece y los dos primeros vecinos (3 y 4) | Usa la IA ya probada |
 | v0.26 | Clima y eventos (5) | Da motivos para volver |
 | v0.27 | El origen, capítulo 14 | Llega con figuras que ya crecieron contigo |

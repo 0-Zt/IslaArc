@@ -29,6 +29,7 @@ export interface Tile {
   mark?: any;         // a planting or path order waiting for a figure
   solid?: boolean;    // ruins and statues: cannot be walked through
   ruin?: boolean;     // part of the ruins islet
+  peak?: boolean;     // the volcano and its forecourt: nothing is built here
 }
 
 export let island: (Tile | null)[][] = [];
@@ -161,6 +162,9 @@ function quad(b: Bucket, cell: Cell, cx: number, cy: number, cz: number, n: numb
   b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 
+let stage = 1;
+/** Stage of the island (1 to 4): in the town and the city the paths are paved. */
+export function setGroundStage(s: number) { stage = s; }
 export function buildTerrain() {
   for (const m of terrainMeshes) { worldGroup.remove(m); m.geometry.dispose(); }
   terrainMeshes = [];
@@ -177,7 +181,7 @@ export function buildTerrain() {
     return AO[a && b ? 0 : 3 - (a + b + c)];
   };
   for (const t of landTiles()) {
-    const top = topCellOf(t.type, t.variant);
+    const top = topCellOf(t.type === 'sendero' && stage > 2 ? (stage > 3 ? 'mosaico' : 'adoquin') : t.type, t.variant);
     if (t.type === 'puente') {
       // a deck of planks on four posts, with the sea showing underneath
       const y = t.h * LEVEL;
@@ -266,7 +270,7 @@ export function rebuildDeco() {
   const tuft = (x: number, y: number, z: number, r: () => number) => { const cols = ['#4a9a3a', '#5cb048', '#74c858', '#94dc6c']; const n = 4 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const hg = 0.07 + r() * 0.13, a = r() * 6.28, d = r() * 0.07; add(x + Math.cos(a) * d, y + hg / 2, z + Math.sin(a) * d, 0.028, hg, 0.028, cols[Math.floor(r() * 4)]); } };
   /* Grass and sand spill over their neighbours in uneven tongues, so the ground stops reading as a
      board of squares. Only between tiles of the same height, always the softer ground over the harder. */
-  const RANK: Record<string, number> = { grass: 3, sand: 1, path: 0, dirt: 0 };
+  const RANK: Record<string, number> = { grass: 3, sand: 1, path: 0, dirt: 0, ash: 0 };
   const EDGE: Record<string, string[]> = { grass: ['#5fbf48', '#57b442', '#69ca50'], sand: ['#e8cf94', '#e2c88a', '#efd8a4'] };
   const spill = (t: Tile, r: () => number) => {
     const mine = RANK[TILE_DEFS[t.type].side]; if (mine === undefined || t.building) return;

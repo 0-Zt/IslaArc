@@ -20,8 +20,30 @@ const parts = () => ({ stone: [], brick: [], thatch: [], plank: [], bark: [] } a
 
 export interface Model { group: THREE.Group; smoke: [number, number, number]; glow?: THREE.Mesh }
 
-export function modelCasa(): Model {
-  const M = parts();
+/* Each level changes the building itself, not just a sign on it: the shape grows, the materials get
+   better and something new is lit, moves or blooms. `lvl` starts at 1. */
+const flowerBox = (M: ReturnType<typeof parts>, x: number, y: number, z: number, w: number) => {
+  vbox(M.plank, x, y, z, w, 0.08, 0.1, '#7a4f2a');
+  const n = Math.max(2, Math.round(w / 0.09)); for (let k = 0; k < n; k++) { const fx = x - w / 2 + (k + 0.5) * w / n; vbox(M.thatch, fx, y + 0.07, z, 0.07, 0.07, 0.08, '#4fa03c'); vbox(M.brick, fx, y + 0.12, z + 0.01, 0.05, 0.05, 0.05, ['#ff8ab0', '#ffd84a', '#fff6e0', '#e86a5a'][k % 4]); }
+};
+const gable = (list: THREE.BufferGeometry[], y: number, w: number, d: number, cols: string[], ridge: string) => {
+  for (let k = 0; k < 4; k++) vbox(list, 0, y + k * 0.09, 0, w - k * 0.02, 0.1, d - k * d * 0.24, cols[k % cols.length]);
+  vbox(list, 0, y + 0.37, 0, w + 0.04, 0.06, d * 0.14, ridge);
+};
+export function modelCasa(lvl = 1): Model {
+  const M = parts(), up = lvl > 1 ? 0.72 : 0;
+  if (up) {
+    // second floor: a bit wider than the first, on beams, with a balcony over the door
+    vbox(M.plank, 0, 1.04, 0, 1.66, 0.08, 1.52, '#6a4226');
+    vbox(M.brick, 0, 1.42, 0, 1.56, 0.7, 1.4, '#f0dcb4');
+    for (const s of [1, -1]) { for (const z of [-0.68, 0, 0.68]) vbox(M.plank, 0.785 * s, 1.42, z, 0.04, 0.7, 0.07, '#7a4f2a'); vbox(M.plank, 0.785 * s, 1.42, 0, 0.03, 0.06, 1.38, '#7a4f2a'); }
+    for (const x of [-0.75, -0.3, 0.3, 0.75]) vbox(M.plank, x, 1.42, 0.705, 0.07, 0.7, 0.04, '#7a4f2a');
+    for (const x of [-0.53, 0.53]) { vbox(M.plank, x, 1.45, 0.705, 0.28, 0.34, 0.04, '#5e3a1e'); vbox(M.plank, x, 1.45, 0.722, 0.2, 0.26, 0.02, '#ffe09a'); vbox(M.plank, x, 1.45, 0.73, 0.02, 0.26, 0.02, '#5e3a1e'); flowerBox(M, x, 1.23, 0.77, 0.32); }
+    for (const s of [1, -1]) { vbox(M.plank, 0.79 * s, 1.47, 0.34, 0.04, 0.3, 0.26, '#5e3a1e'); vbox(M.plank, 0.8 * s, 1.47, 0.34, 0.03, 0.22, 0.18, '#ffe09a'); }
+    vbox(M.plank, 0, 1.38, 0.705, 0.34, 0.56, 0.04, '#8a5a2e'); vbox(M.plank, 0, 1.04, 0.84, 0.62, 0.06, 0.32, '#a8743e');
+    for (const x of [-0.29, -0.1, 0.1, 0.29]) vbox(M.plank, x, 1.17, 0.98, 0.04, 0.22, 0.04, '#c08a50'); vbox(M.plank, 0, 1.29, 0.98, 0.64, 0.04, 0.05, '#8a5a2e');
+    for (let k = 0; k < 4; k++) vbox(M.thatch, 0.2 + k * 0.11, 0.92, 0.82, 0.11, 0.05, 0.3, k % 2 ? '#fff6e0' : '#d9584a');       // striped awning
+  }
   vbox(M.stone, 0, 0.05, 0, 1.84, 0.1, 1.84, '#a49e92');
   vbox(M.brick, 0, 0.14, 0, 1.52, 0.1, 1.38, '#b8804c');
   vbox(M.brick, 0, 0.58, 0, 1.44, 0.86, 1.3, '#d9a066');
@@ -29,30 +51,65 @@ export function modelCasa(): Model {
   vbox(M.plank, 0, 0.38, 0.665, 0.34, 0.54, 0.04, '#7a4f2a'); vbox(M.plank, 0, 0.68, 0.67, 0.44, 0.06, 0.05, '#5e3a1e'); vbox(M.plank, 0.1, 0.38, 0.69, 0.04, 0.04, 0.02, '#e0b050');
   vbox(M.plank, -0.46, 0.62, 0.665, 0.26, 0.24, 0.04, '#5e3a1e'); vbox(M.plank, -0.46, 0.62, 0.675, 0.18, 0.16, 0.02, '#ffd98a');
   for (const s of [1, -1]) { vbox(M.plank, 0.745 * s, 0.62, -0.1, 0.04, 0.26, 0.3, '#5e3a1e'); vbox(M.plank, 0.755 * s, 0.62, -0.1, 0.02, 0.18, 0.22, '#ffd98a'); }
-  for (let k = 0; k < 5; k++) vbox(M.thatch, 0, 1.08 + k * 0.15, 0, 1.8, 0.16, 1.74 - k * 0.36, k % 2 ? '#e0b050' : '#d4a444');
-  vbox(M.thatch, 0, 1.8, 0, 1.86, 0.08, 0.14, '#b88a34');
-  vbox(M.stone, 0.45, 1.5, -0.32, 0.2, 0.64, 0.2, '#8a847a'); vbox(M.stone, 0.45, 1.84, -0.32, 0.26, 0.06, 0.26, '#6a645c');
+  const roof = up ? ['#c8623c', '#b8542f'] : ['#d4a444', '#e0b050'];
+  for (let k = 0; k < 5; k++) vbox(M.thatch, 0, up + 1.08 + k * 0.15, 0, 1.8 + up * 0.12, 0.16, 1.74 + up * 0.1 - k * 0.37, roof[k % 2]);
+  vbox(M.thatch, 0, up + 1.8, 0, 1.86 + up * 0.12, 0.08, 0.14, up ? '#8e3c24' : '#b88a34');
+  vbox(M.stone, 0.45, up + 1.5, -0.32, 0.2 + up * 0.1, 0.64, 0.2 + up * 0.1, '#8a847a'); vbox(M.stone, 0.45, up + 1.84, -0.32, 0.26 + up * 0.1, 0.06, 0.26 + up * 0.1, '#6a645c');
   vbox(M.brick, 0.48, 0.2, 0.82, 0.16, 0.14, 0.16, '#c07048'); vbox(M.thatch, 0.48, 0.33, 0.82, 0.16, 0.12, 0.16, '#5cb847'); vbox(M.brick, 0.46, 0.41, 0.8, 0.05, 0.05, 0.05, '#ff8ab0');
   vbox(M.plank, -0.44, 0.2, 0.84, 0.42, 0.05, 0.14, '#8a5a2e'); vbox(M.plank, -0.6, 0.12, 0.84, 0.04, 0.12, 0.1, '#6a4226'); vbox(M.plank, -0.28, 0.12, 0.84, 0.04, 0.12, 0.1, '#6a4226');
-  return { group: group(M), smoke: [0.45, 1.95, -0.32] };
+  return { group: group(M), smoke: [0.45, up + 1.95, -0.32] };
 }
 
-export function modelHorno(): Model {
+export function modelHorno(lvl = 1): Model {
   const M = parts(), ox = -0.32;
+  if (lvl >= 3) return modelForja();
+  if (lvl === 2) {
+    // a second oven where the woodpile was, a shared mantle and a taller chimney
+    vbox(M.brick, 0.5, 0.31, 0, 0.72, 0.42, 0.74, '#b86a42'); vbox(M.brick, 0.5, 0.57, 0, 0.58, 0.12, 0.58, '#a85e3a'); vbox(M.brick, 0.5, 0.68, 0, 0.36, 0.1, 0.36, '#b86a42');
+    vbox(M.stone, 0.5, 0.31, 0.375, 0.36, 0.3, 0.04, '#6a645c'); vbox(M.stone, 0.5, 0.27, 0.39, 0.24, 0.18, 0.03, '#24140e');
+    vbox(M.stone, 0.12, 0.7, -0.22, 0.34, 0.3, 0.3, '#8a847a'); vbox(M.stone, 0.12, 1.15, -0.22, 0.26, 0.7, 0.26, '#9a948a'); vbox(M.stone, 0.12, 1.52, -0.22, 0.34, 0.08, 0.34, '#6a645c'); vbox(M.brick, 0.12, 1.0, -0.22, 0.28, 0.07, 0.28, '#c8703f');
+    vbox(M.stone, 0, 0.12, 0.4, 1.7, 0.06, 0.12, '#b8b2a6');
+  }
   vbox(M.stone, 0, 0.05, 0, 1.86, 0.1, 0.9, '#a49e92');
   vbox(M.brick, ox, 0.34, 0, 0.98, 0.48, 0.8, '#b86a42'); vbox(M.brick, ox, 0.64, 0, 0.8, 0.14, 0.66, '#a85e3a'); vbox(M.brick, ox, 0.77, 0, 0.56, 0.12, 0.46, '#b86a42'); vbox(M.brick, ox, 0.86, 0, 0.3, 0.08, 0.26, '#a85e3a');
   vbox(M.stone, ox, 0.34, 0.405, 0.42, 0.34, 0.04, '#6a645c'); vbox(M.stone, ox, 0.3, 0.42, 0.28, 0.2, 0.03, '#24140e');
-  vbox(M.stone, ox + 0.2, 1.02, -0.14, 0.16, 0.42, 0.16, '#8a847a'); vbox(M.stone, ox + 0.2, 1.25, -0.14, 0.22, 0.05, 0.22, '#6a645c');
-  [[0.42, 0.16], [0.58, 0.16], [0.74, 0.16], [0.5, 0.26], [0.66, 0.26], [0.58, 0.36]].forEach(([x, y]) => { vbox(M.bark, x, y, 0, 0.14, 0.1, 0.62, '#8a5a2e'); vbox(M.plank, x, y, 0.315, 0.1, 0.08, 0.02, '#d8b07a'); });
-  vbox(M.stone, 0.6, 0.15, 0.34, 0.2, 0.1, 0.14, '#5a5a64'); vbox(M.stone, 0.6, 0.22, 0.34, 0.12, 0.05, 0.1, '#707884');
+  if (lvl === 1) { vbox(M.stone, ox + 0.2, 1.02, -0.14, 0.16, 0.42, 0.16, '#8a847a'); vbox(M.stone, ox + 0.2, 1.25, -0.14, 0.22, 0.05, 0.22, '#6a645c'); }
+  if (lvl === 1) [[0.42, 0.16], [0.58, 0.16], [0.74, 0.16], [0.5, 0.26], [0.66, 0.26], [0.58, 0.36]].forEach(([x, y]) => { vbox(M.bark, x, y, 0, 0.14, 0.1, 0.62, '#8a5a2e'); vbox(M.plank, x, y, 0.315, 0.1, 0.08, 0.02, '#d8b07a'); });
+  if (lvl === 1) { vbox(M.stone, 0.6, 0.15, 0.34, 0.2, 0.1, 0.14, '#5a5a64'); vbox(M.stone, 0.6, 0.22, 0.34, 0.12, 0.05, 0.1, '#707884'); }
   const g = group(M);
   const glow = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.12, 0.05) }));
   glow.position.set(ox, 0.28, 0.44); g.add(glow);
-  return { group: g, glow, smoke: [ox + 0.2, 1.32, -0.14] };
+  if (lvl === 2) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.02), glow.material); o.position.set(0.5, 0.25, 0.41); g.add(o); }
+  return { group: g, glow, smoke: lvl === 2 ? [0.12, 1.6, -0.22] : [ox + 0.2, 1.32, -0.14] };
+}
+/** The furnace at level 3: the forge of the Alfareros, black stone with gold bands and veins of fire. */
+function modelForja(): Model {
+  const M = parts(), a = '#3a3140', b = '#4a4052', gold = '#d8a848';
+  vbox(M.stone, 0, 0.05, 0, 1.9, 0.1, 0.94, '#6a645c'); vbox(M.stone, 0, 0.13, 0, 1.78, 0.08, 0.84, '#8a847a');
+  vbox(M.stone, 0, 0.46, -0.04, 1.6, 0.6, 0.72, a); vbox(M.stone, 0, 0.8, -0.04, 1.34, 0.12, 0.62, b); vbox(M.stone, 0, 0.95, -0.06, 1.0, 0.2, 0.52, a); vbox(M.stone, 0, 1.12, -0.08, 0.66, 0.16, 0.42, b);
+  vbox(M.plank, 0, 0.74, -0.04, 1.64, 0.05, 0.76, gold); vbox(M.plank, 0, 1.05, -0.06, 1.04, 0.04, 0.56, gold);
+  for (const s of [1, -1]) { vbox(M.stone, 0.72 * s, 1.0, -0.16, 0.24, 0.9, 0.28, b); vbox(M.stone, 0.72 * s, 1.5, -0.16, 0.18, 0.3, 0.22, a); vbox(M.plank, 0.72 * s, 1.36, -0.16, 0.28, 0.06, 0.32, gold); vbox(M.stone, 0.72 * s, 1.68, -0.16, 0.26, 0.07, 0.3, '#2a2230'); vbox(M.stone, 0.78 * s, 0.3, 0.32, 0.16, 0.34, 0.16, b); vbox(M.plank, 0.78 * s, 0.49, 0.32, 0.2, 0.05, 0.2, gold); }
+  vbox(M.stone, 0, 0.42, 0.335, 0.74, 0.5, 0.05, '#c8b48c'); vbox(M.stone, 0, 0.39, 0.352, 0.56, 0.4, 0.04, '#180c0a');
+  vbox(M.stone, 0.5, 0.2, 0.42, 0.22, 0.1, 0.14, '#5a5a64'); vbox(M.stone, 0.5, 0.27, 0.42, 0.3, 0.06, 0.12, '#8a92a0');   // anvil
+  const g = group(M), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 0.12, 0.05) });
+  const glow = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.02), mat); glow.position.set(0, 0.31, 0.38); g.add(glow);
+  for (const [x, y, w, h] of [[-0.55, 0.5, 0.04, 0.26], [-0.5, 0.62, 0.14, 0.04], [0.56, 0.56, 0.04, 0.2], [0, 0.95, 0.04, 0.16], [0.08, 0.92, 0.14, 0.04]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), mat); m.position.set(x, y, y > 0.8 ? 0.21 : 0.33); g.add(m); }
+  return { group: g, glow, smoke: [0.72, 1.76, -0.16] };
 }
 
 /* ---------- decoration ---------- */
-export function modelFarol(): Model {
+export function modelFarol(_lvl = 1, stage = 1): Model {
+  if (stage >= 3) {
+    // the town's lamp: carved clay post, two arms with a light on each, a gilded top in the city
+    const M = parts(), clay = '#c8784a', top = stage >= 4 ? '#e8b84a' : '#3a2e24';
+    vbox(M.stone, 0, 0.06, 0, 0.36, 0.12, 0.36, '#b8b2a6'); vbox(M.brick, 0, 0.18, 0, 0.24, 0.14, 0.24, clay); vbox(M.brick, 0, 0.66, 0, 0.1, 0.86, 0.1, '#b86a42'); vbox(M.brick, 0, 0.6, 0, 0.14, 0.06, 0.14, clay);
+    vbox(M.plank, 0, 1.12, 0, 0.6, 0.05, 0.05, top); vbox(M.plank, 0, 1.2, 0, 0.12, 0.14, 0.12, top); vbox(M.plank, 0, 1.3, 0, 0.06, 0.08, 0.06, top);
+    for (const s of [1, -1]) { vbox(M.plank, 0.26 * s, 1.06, 0, 0.2, 0.04, 0.2, top); vbox(M.plank, 0.26 * s, 0.86, 0, 0.16, 0.03, 0.16, top); }
+    const g = group(M), mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.3, 0.12) });
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.14), mat); glow.position.set(0.26, 0.96, 0); g.add(glow);
+    const o = new THREE.Mesh(glow.geometry, mat); o.position.set(-0.26, 0.96, 0); g.add(o);
+    return { group: g, glow, smoke: [0, 1.4, 0] };
+  }
   const M = parts();
   vbox(M.stone, 0, 0.05, 0, 0.3, 0.1, 0.3, '#9a948a'); vbox(M.stone, 0, 0.12, 0, 0.2, 0.06, 0.2, '#8a847a');
   vbox(M.plank, 0, 0.5, 0, 0.07, 0.72, 0.07, '#4a3a2e');
@@ -91,8 +148,16 @@ export function modelMacetero(): Model {
 }
 
 /** Sawmill: a log on a saw bench under a lean-to roof, a water wheel and a stack of planks. */
-export function modelAserradero(): Model {
+export function modelAserradero(lvl = 1): Model {
   const M = parts();
+  if (lvl > 1) {
+    // a proper mill: tiled gable with a ridge vent, a wall at the back, a bigger wheel in a stone race and a second blade
+    gable(M.thatch, 1.06, 1.5, 1.0, ['#5a8a8a', '#4c7a7c'], '#3a6064'); vbox(M.brick, -0.15, 0.5, -0.38, 1.24, 0.86, 0.1, '#c08a58');
+    vbox(M.stone, -0.32, 0.64, 0.1, 0.3, 0.3, 0.02, '#dfe3ea'); vbox(M.plank, -0.15, 0.28, 0.22, 1.02, 0.06, 0.06, '#5e3a1e');
+    for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5; vbox(M.plank, 0.8 + Math.cos(a) * 0.36, 0.52 + Math.sin(a) * 0.36, 0.22, 0.12, 0.12, 0.18, k % 2 ? '#8a5a2e' : '#a8743e'); }
+    vbox(M.stone, 0.8, 0.12, 0.22, 0.86, 0.1, 0.34, '#8a847a'); vbox(M.stone, 0.8, 0.52, 0.32, 0.14, 0.14, 0.04, '#e0b050');
+    for (let k = 0; k < 3; k++) vbox(M.plank, -0.72, 0.13 + k * 0.07, 0.42, 0.34, 0.06, 0.18, k % 2 ? '#e0b070' : '#c08a50');
+  }
   vbox(M.stone, 0, 0.05, 0, 1.86, 0.1, 0.9, '#a49e92');
   for (const [x, z] of [[-0.7, -0.3], [0.4, -0.3], [-0.7, 0.3], [0.4, 0.3]]) vbox(M.plank, x, 0.5, z, 0.08, 0.9, 0.08, '#6a4226');
   vbox(M.thatch, -0.15, 0.98, 0, 1.4, 0.08, 0.9, '#d4a444'); vbox(M.thatch, -0.15, 1.05, 0, 1.2, 0.06, 0.7, '#e0b050');
@@ -102,7 +167,7 @@ export function modelAserradero(): Model {
   for (let k = 0; k < 6; k++) { const a = k * Math.PI / 3; vbox(M.plank, 0.78 + Math.cos(a) * 0.22, 0.4 + Math.sin(a) * 0.22, 0.2, 0.08, 0.08, 0.1, '#8a5a2e'); }
   vbox(M.plank, 0.78, 0.4, 0.2, 0.06, 0.06, 0.18, '#5e3a1e');                        // wheel hub
   for (let k = 0; k < 4; k++) vbox(M.plank, 0.75, 0.13 + k * 0.07, -0.25, 0.4, 0.06, 0.26, k % 2 ? '#c08a50' : '#e0b070');  // planks
-  return { group: group(M), smoke: [0.05, 0.9, 0] };
+  return { group: group(M), smoke: [0.05, lvl > 1 ? 1.1 : 0.9, 0] };
 }
 /** Workshop: an open shed with a big workbench, tools on the wall and a glowing lamp. */
 export function modelTaller(): Model {
@@ -122,8 +187,22 @@ export function modelTaller(): Model {
 }
 
 /** Storehouse: a long wooden shed on a stone base, a wide door, crates and sacks out front. */
-export function modelAlmacen(): Model {
+export function modelAlmacen(lvl = 1): Model {
   const M = parts();
+  if (lvl > 1) {
+    // level 2: a hayloft with a hoist. Level 3: brick, a copper dome of a silo and a clock of clay
+    const wall = lvl > 2 ? '#c8784a' : '#c08a50', L = lvl > 2 ? M.brick : M.plank;
+    vbox(L, 0, 1.2, -0.05, 1.5, 0.56, 0.62, wall); for (const x of [-0.72, 0, 0.72]) vbox(M.bark, x, 1.2, 0.27, 0.07, 0.56, 0.04, '#5e3a1e');
+    vbox(M.plank, -0.36, 1.18, 0.27, 0.32, 0.34, 0.04, '#5e3a1e'); vbox(M.plank, 0.36, 1.18, 0.27, 0.32, 0.34, 0.04, '#5e3a1e'); vbox(M.plank, 0.36, 1.18, 0.285, 0.24, 0.26, 0.02, '#ffe09a');
+    for (let k = 0; k < 4; k++) vbox(M.thatch, 0, 1.5 + k * 0.09, -0.05, 1.72, 0.1, 0.92 - k * 0.22, lvl > 2 ? ['#4a9a8a', '#3f8878'][k % 2] : ['#c0703c', '#d4844a'][k % 2]);
+    vbox(M.thatch, 0, 1.87, -0.05, 1.76, 0.06, 0.12, lvl > 2 ? '#d8a848' : '#a85a30');
+    vbox(M.bark, -0.36, 1.46, 0.46, 0.06, 0.06, 0.4, '#5e3a1e'); vbox(M.thatch, -0.36, 1.1, 0.62, 0.02, 0.68, 0.02, '#e8d8b0'); vbox(M.plank, -0.36, 0.72, 0.62, 0.18, 0.16, 0.18, '#d4a060');
+    if (lvl > 2) {
+      for (let k = 0; k < 6; k++) { vbox(M.brick, 0.74, 0.24 + k * 0.3, -0.12, 0.46, 0.3, 0.46, k % 2 ? '#d8885a' : '#c8784a'); vbox(M.plank, 0.74, 0.39 + k * 0.3, -0.12, 0.49, 0.03, 0.49, '#d8a848'); }
+      vbox(M.thatch, 0.74, 2.0, -0.12, 0.54, 0.12, 0.54, '#4a9a8a'); vbox(M.thatch, 0.74, 2.12, -0.12, 0.4, 0.14, 0.4, '#5aae9c'); vbox(M.thatch, 0.74, 2.24, -0.12, 0.22, 0.1, 0.22, '#4a9a8a'); vbox(M.plank, 0.74, 2.36, -0.12, 0.06, 0.16, 0.06, '#e8b84a');
+      vbox(M.stone, 0.74, 1.55, 0.13, 0.26, 0.26, 0.04, '#fff6e0'); vbox(M.bark, 0.74, 1.59, 0.155, 0.02, 0.1, 0.01, '#3a2e24'); vbox(M.bark, 0.77, 1.55, 0.155, 0.08, 0.02, 0.01, '#3a2e24');
+    }
+  }
   vbox(M.stone, 0, 0.06, 0, 1.9, 0.12, 0.92, '#a49e92');
   vbox(M.plank, 0, 0.5, -0.05, 1.7, 0.78, 0.7, '#b07a44');                                  // walls
   for (const x of [-0.84, -0.28, 0.28, 0.84]) vbox(M.bark, x, 0.5, 0.31, 0.08, 0.8, 0.06, '#6a4226');   // posts
@@ -139,12 +218,18 @@ export function modelAlmacen(): Model {
   vbox(M.thatch, 0.6, 0.18, 0.54, 0.24, 0.2, 0.2, '#e8d8b0'); vbox(M.thatch, 0.6, 0.3, 0.54, 0.12, 0.05, 0.12, '#c8b890');
   vbox(M.thatch, 0.78, 0.15, 0.5, 0.18, 0.16, 0.18, '#dccca0');
   vbox(M.bark, 0.4, 0.1, 0.56, 0.16, 0.12, 0.16, '#8a8f9a');                                   // a little stone pile
-  return { group: group(M), smoke: [0, 1.3, 0] };
+  return { group: group(M), smoke: [0, lvl > 2 ? 2.3 : lvl > 1 ? 1.95 : 1.3, 0] };
 }
 
 /** Pier: planks on posts reaching out over the water (+Z), a crate and a lantern post at the end. */
-export function modelMuelle(): Model {
+export function modelMuelle(lvl = 1): Model {
   const M = parts();
+  if (lvl > 1) {
+    // a home port: striped awning, signal flags and a second lantern
+    for (const [x, z] of [[-0.3, -0.36], [0.3, -0.36], [-0.3, 0.4], [0.3, 0.4]]) vbox(M.bark, x, 0.52, z, 0.06, 0.92, 0.06, '#5e3a1e');
+    for (let k = 0; k < 6; k++) vbox(M.thatch, -0.32 + k * 0.128, 1.0, 0.02, 0.128, 0.05, 0.96, k % 2 ? '#fff6e0' : '#3f8ac0'); for (let k = 0; k < 6; k++) vbox(M.thatch, -0.32 + k * 0.128, 0.93, 0.5, 0.128, 0.1, 0.03, k % 2 ? '#fff6e0' : '#3f8ac0');
+    vbox(M.bark, 0.3, 0.75, 1.5, 0.05, 1.4, 0.05, '#5e3a1e'); vbox(M.thatch, 0.3, 1.38, 1.33, 0.02, 0.16, 0.3, '#d9463c'); vbox(M.thatch, 0.3, 1.2, 1.37, 0.02, 0.12, 0.22, '#f2c14e');
+  }
   for (let k = 0; k < 10; k++) { const z = -0.38 + k * 0.2; vbox(M.plank, 0, 0.05, z, 0.66, 0.06, 0.17, k % 3 === 1 ? '#b08450' : k % 3 === 2 ? '#c49660' : '#a87a48'); }
   for (const x of [-0.31, 0.31]) {
     vbox(M.bark, x, 0.1, 0.55, 0.05, 0.05, 1.9, '#6a4226');                                        // side beams
@@ -267,7 +352,7 @@ export function modelCriba(): Model {
   const g = group(M); const h = helper('criba'); h.position.set(0, 0.1, 0.25); h.rotation.y = Math.PI; g.add(h);
   return { group: g, smoke: [0, 0.8, 0] };
 }
-export const MODELS: Record<string, () => Model> = { cantera: modelCantera, lenera: modelLenera, criba: modelCriba, ceibo: modelCeibo, casa: modelCasa, horno: modelHorno, tablon: modelTablon, almacen: modelAlmacen, muelle: modelMuelle, aserradero: modelAserradero, taller: modelTaller, farol: modelFarol, cerco: modelCerco, banca: modelBanca, macetero: modelMacetero, brasero: () => modelBrasero(braseroNext[0], braseroNext[1]) };
+export const MODELS: Record<string, (lvl?: number, stage?: number) => Model> = { cantera: modelCantera, lenera: modelLenera, criba: modelCriba, ceibo: modelCeibo, casa: modelCasa, horno: modelHorno, tablon: modelTablon, almacen: modelAlmacen, muelle: modelMuelle, aserradero: modelAserradero, taller: modelTaller, farol: modelFarol, cerco: modelCerco, banca: modelBanca, macetero: modelMacetero, brasero: () => modelBrasero(braseroNext[0], braseroNext[1]) };
 
 export const ICONS: Record<string, string> = {
   cantera: '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="3" y="32" width="34" height="4" fill="#a49e92"/><rect x="4" y="12" width="18" height="20" fill="#8a8f9a"/><rect x="6" y="9" width="12" height="5" fill="#9aa3ad"/><rect x="8" y="18" width="5" height="2" fill="#5ab8ff"/><rect x="14" y="25" width="5" height="2" fill="#5ab8ff"/><rect x="25" y="22" width="5" height="10" fill="#5a86c8"/><rect x="25" y="17" width="5" height="5" fill="#6a96d8"/><rect x="31" y="14" width="2" height="10" fill="#8a5a2e"/><rect x="28" y="13" width="8" height="2" fill="#b9c2cc"/></svg>',

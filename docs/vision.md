@@ -152,7 +152,8 @@ Antes de agregar algo, cuatro preguntas. Si responde que sí a dos o más, entra
 | v0.22 · hecho | **Las Profundidades y economía 2:** pisos que cambian en cada visita, arcilla azul, lagartos de cuarzo, campamento y puerta de los Alfareros; ayudantes de arcilla en puestos; el barco de trueques | Cap. 13 |
 | v0.23 · hecho | **Luz, viento y agua:** mejora gráfica y de rendimiento | — |
 | v0.24 · hecho | **Figuras vivas:** cinco niveles por figura con habilidades y cambios visuales; vida propia cuando están libres | — |
-| Por decidir | Lo que sigue en docs/propuesta-isla-viva.md: isla que crece, vecinos, clima y eventos | — |
+| v0.25 · hecho | **La isla crece:** el volcán como montaña con su puerta, edificios que cambian por nivel, etapas de la isla y los dos primeros vecinos | — |
+| Sigue | **v0.26 · Clima y eventos**, según docs/propuesta-isla-viva.md | — |
 | Después | **El origen, parte 1:** del otro lado de la puerta, la quinta figura | Cap. 14 |
 | Después | **El origen:** la ciudad de los Alfareros, el Espectro, el final | — |
 

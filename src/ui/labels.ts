@@ -6,6 +6,7 @@ import { makesThings, jobInfo, jobSeconds } from '../game/production';
 import { crew, select, selected, blockedBy, type Crew } from '../game/crew';
 import { sites, expandMode, hitsFor } from '../game/expansion';
 import { marks } from '../game/marks';
+import { neighbors, greet } from '../game/neighbors';
 import { worksAlone } from '../game/growth';
 import { S, DATA, afford } from '../game/state';
 import { ICON } from './hud';
@@ -101,6 +102,8 @@ export function tickLabels() {
       show(b, at.clone(), `${HAMMER}<b>¡Puedes fabricar!</b>`, 'done', 'Herramienta disponible en la casa', () => { if (!sheetOpen()) openSheet('casa', b); });
     }
   }
+
+  for (const n of neighbors) if (n.say && camera.zoom > 0.6) { const at = _v.copy(n.body.root.position); at.y += 0.75; show(n, at.clone(), `<span>${n.say.text}</span>`, 'say', `${n.def.name}: ${n.say.text}`, () => greet(n.def.id)); }
 
   for (const c of crew) {
     const full = blockedBy(c);

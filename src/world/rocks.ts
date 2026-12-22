@@ -29,7 +29,7 @@ export function placeRocks(seed: number, count = 5) {
   const spaced = (t: Tile) => !chosen.some(o => Math.abs(o.i - t.i) + Math.abs(o.j - t.j) < 3);
   for (const t of cand) { if (chosen.length >= count) break; if (spaced(t)) chosen.push(t); }
   if (chosen.length < 3) {
-    const extra = landTiles().filter(t => !t.ruin && t.type !== 'arena' && t.type !== 'musgo' && !t.tree && far(t)).sort((a, b) => hash(oi(a), oj(a), 5) - hash(oi(b), oj(b), 5));
+    const extra = landTiles().filter(t => !t.ruin && !t.peak && t.type !== 'arena' && t.type !== 'musgo' && !t.tree && far(t)).sort((a, b) => hash(oi(a), oj(a), 5) - hash(oi(b), oj(b), 5));
     for (const t of extra) { if (chosen.length >= 3) break; if (spaced(t)) chosen.push(t); }
   }
   chosen.forEach((t, k) => {

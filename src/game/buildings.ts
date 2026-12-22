@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { emit } from '../core/events';
 import { hasPerk } from './growth';
+import { islandStage } from './stage';
 import { scene, glowMul } from '../render/renderer';
 import { worldGroup, tileAt, topY, rebuildDeco, blocked, N, type Tile } from '../world/island';
 import { removeTree } from '../world/trees';
@@ -57,7 +58,7 @@ export function footprint(type: string, i: number, j: number, rot: number) {
 export function footprintValid(tiles: (Tile | null)[]) {
   if (tiles.some(t => !t)) return false;
   const h = tiles[0]!.h;
-  return tiles.every(t => t!.h === h && !blocked(t) && t!.type !== 'musgo' && !t!.sprout && !t!.mark && !stumps.has(t!));
+  return tiles.every(t => t!.h === h && !blocked(t) && t!.type !== 'musgo' && !t!.peak && !t!.sprout && !t!.mark && !stumps.has(t!));
 }
 const centre = (tiles: Tile[]): [number, number, number] => {
   let x = 0, z = 0; tiles.forEach(t => { x += t.wx; z += t.wz; });
@@ -68,7 +69,7 @@ export function createBuilding(type: string, i: number, j: number, rot: number, 
   const tiles = footprint(type, i, j, rot) as Tile[];
   if (tiles.some(t => !t)) return null;
   for (const t of tiles) { removeTree(t); if (t.rock) { worldGroup.remove(t.rock); rocks.splice(rocks.indexOf(t.rock), 1); t.rock = null; } }
-  const m = MODELS[type](); const g = m.group;
+  const lvl0 = extra.lvl || 1, m = MODELS[type](lvl0, islandStage()); const g = m.group;
   const [cx, cy, cz] = centre(tiles);
   g.position.set(cx, cy, cz); g.rotation.y = rot * Math.PI / 2;
   const lvl = extra.lvl || 1, up = extra.up || 0;
@@ -102,6 +103,19 @@ function addScaffold(b: Building) {
 }
 /** Unfinished buildings rise out of the ground as the work goes on (an upgrade keeps its full size). */
 function setRise(b: Building) { const k = b.work / b.need; b.group.scale.set(1, isDone(b) || b.up ? 1 : 0.1 + 0.8 * k, 1); }
+
+/** Swaps the model for the one of its current level (or of the island's stage), in the same spot. */
+export function remodel(b: Building) {
+  const old = b.group, m = MODELS[b.type](b.lvl, islandStage());
+  m.group.position.copy(old.position); m.group.rotation.copy(old.rotation); m.group.scale.copy(old.scale);
+  m.group.traverse(o => { o.userData.building = b; });
+  worldGroup.remove(old); worldGroup.add(m.group);
+  old.traverse(o => { const q = o as THREE.Mesh; if (q.isMesh) q.geometry.dispose(); });
+  b.group = m.group; b.glow = m.glow; b.smokeAt.set(...m.smoke); b.flag = null; (b as any).arm = undefined;
+  setFlag(b);
+}
+/** The lanterns follow the stage of the island. */
+export function refreshStage() { for (const b of buildings) if (b.type === 'farol') { remodel(b); puff(b.group.position.x, b.group.position.y + 1, b.group.position.z, '#fff0c0', 8, 1.4, 1.2, b.group.position.y); } }
 
 /* A small pennant on the roof shows the level: one stripe per level above the first. */
 const FLAG_COL = ['#f2c14e', '#7ec8e8', '#e86a8a', '#8ad96b'];
@@ -146,7 +160,7 @@ export function buildHit(b: Building, power = 1) {
   for (const q of b.tiles) puff(q.wx, topY(q) + 0.4, q.wz, '#fff0c0', 10, 2, 1.6, topY(q));
   emit('obraDone', !!def(b.type).deco);
   if (b.up) {
-    b.lvl = b.up; b.up = 0; setFlag(b);
+    b.lvl = b.up; b.up = 0; remodel(b);
     const L = def(b.type).levels![b.lvl - 2];
     emit('toast', L.title ? `¡Listo! ${L.title.toLowerCase()}: ${L.text.toLowerCase()}` : `${def(b.type).name} nivel ${b.lvl}: ${L.text.toLowerCase()}`);
     emit('upgraded', b); emit('changed');

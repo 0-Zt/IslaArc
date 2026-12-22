@@ -358,7 +358,7 @@
   {
     "id": "cueva",
     "title": "La cueva del volcán",
-    "desc": "Al norte de la isla, una grieta en la roca negra respira aire tibio. Marea dejó la caracola allá abajo.",
+    "desc": "En la costa norte, la puerta del volcán está tapada por rocas y respira aire tibio. Marea dejó la caracola allá abajo.",
     "reward": {
       "stars": 15,
       "text": "La caracola grande y +15 ★"
@@ -380,7 +380,7 @@
     "goals": [
       {
         "id": "grieta",
-        "text": "Abre con el pico la grieta que humea al norte"
+        "text": "Con el pico, despeja la puerta del volcán, al norte"
       },
       {
         "id": "bajar",

@@ -18,6 +18,7 @@ import { sites, expandMode, pickCell, exitExpandMode, startSite, cancelSite, ref
 import { S } from '../game/state';
 import { ready as readyReq } from '../game/board';
 import { ruinPropMeshes, shrineMeshes, slotOf, isIslet, archTap } from '../game/ruins';
+import { neighborMeshes, greet } from '../game/neighbors';
 import { beachMeshes } from '../game/beach';
 import { $, toast, refreshHUD, img } from './hud';
 import { openSheet, closeSheet, sheetOpen, openRuin, openFlame, openDiario } from './sheets';
@@ -38,11 +39,12 @@ export function centreTile(): Tile | null {
   return h ? h.object.userData.tile : null;
 }
 
-type Hit = { d: number; kind: 'char' | 'building' | 'tree' | 'rock' | 'ancient' | 'mound' | 'stump' | 'sprout' | 'mark' | 'site' | 'ruin' | 'shrine' | 'arch' | 'beach' | 'cave' | 'tile'; mk?: MarkKind; k?: number; tile?: Tile; id?: CharId; b?: any };
+type Hit = { d: number; kind: 'neighbor' | 'char' | 'building' | 'tree' | 'rock' | 'ancient' | 'mound' | 'stump' | 'sprout' | 'mark' | 'site' | 'ruin' | 'shrine' | 'arch' | 'beach' | 'cave' | 'tile'; mk?: MarkKind; k?: number; tile?: Tile; id?: any; b?: any };
 function pick(): Hit | null {
   const hits: Hit[] = [];
   const up = (o: THREE.Object3D | null, key: string) => { while (o && o.userData[key] === undefined) o = o.parent; return o ? o.userData[key] : undefined; };
   const ch = ray.intersectObjects(crew.map(c => c.root), true)[0]; if (ch) hits.push({ d: ch.distance - 0.3, kind: 'char', id: ch.object.userData.char });
+  const nh = ray.intersectObjects(neighborMeshes(), true)[0]; if (nh) hits.push({ d: nh.distance - 0.2, kind: 'neighbor', id: nh.object.userData.neighbor });
   const bo = boatObject(); const bh = ray.intersectObjects(bo ? [...buildings.map(b => b.group), bo] : buildings.map(b => b.group), true)[0]; if (bh) hits.push({ d: bh.distance, kind: 'building', b: up(bh.object, 'building') });
   const th = pickTree(ray); if (th) hits.push({ d: th.distance, kind: 'tree', tile: th.tree.tile });
   const rh = ray.intersectObjects(rocks, false)[0]; if (rh) hits.push({ d: rh.distance, kind: 'rock', tile: rh.object.userData.tile });
@@ -59,7 +61,7 @@ function pick(): Hit | null {
   const gh = ray.intersectObjects(tileProxies, false)[0]; if (gh) hits.push({ d: gh.distance + 0.05, kind: 'tile', tile: gh.object.userData.tile });
   hits.sort((a, b) => a.d - b.d);
   // with a figure selected, tapping "through" it at a job behind it gives the order instead of deselecting
-  if (hits[0]?.kind === 'char' && hits[0].id === selected && hits[1] && hits[1].kind !== 'char' && hits[1].kind !== 'tile') return hits[1];
+  if (hits[0]?.kind === 'char' && hits[0].id === selected && hits[1] && hits[1].kind !== 'char' && hits[1].kind !== 'neighbor' && hits[1].kind !== 'tile') return hits[1];
   return hits[0] || null;
 }
 
@@ -115,6 +117,7 @@ export function onTap(x: number, y: number) {
   const h = pick();
   if (!h) { select(null); return; }
   if (h.kind === 'char') { select(selected === h.id ? null : h.id!); return; }
+  if (h.kind === 'neighbor') { greet(h.id); return; }
   if (h.kind === 'ruin') { select(null); openRuin(h.k!); return; }
   if (h.kind === 'cave') { mouthTap(); return; }
   if (h.kind === 'beach' && h.tile) {
