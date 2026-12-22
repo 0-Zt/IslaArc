@@ -93,7 +93,7 @@ export type Cell = [number, number, number, number];   // u0, v0, u1, v1
 function addCell(c: HTMLCanvasElement): Cell {
   const cx = (cells % COLS) * CELL, cy = Math.floor(cells / COLS) * CELL, x = atlas.getContext('2d')!; cells++;
   for (let y = 0; y < CELL; y += c.height) x.drawImage(c, cx, cy + y);
-  const e = 0.02;   // a hair inside the cell, so edges never pick the neighbour's texel
+  const e = 0.3;   // a bit inside the cell: antialiasing samples slightly past an edge and would pick the neighbour's texel
   return [(cx + e) / ATLAS, 1 - (cy + c.height - e) / ATLAS, (cx + CELL - e) / ATLAS, 1 - (cy + e) / ATLAS];
 }
 const topCell: Record<string, Cell[]> = {};

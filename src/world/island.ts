@@ -277,7 +277,7 @@ export function rebuildDeco() {
       while (p < 0.5) {
         const w = Math.min(0.5 - p, 0.0625 * (1 + Math.floor(r() * 3))), d = 0.0625 * (1 + Math.floor(r() * 3.6)), c = p + w / 2;
         const pal = n.type === 'musgo' ? ['#468f3e', '#3f8a3a', '#52a046'] : EDGE[side];
-        flat.push([t.wx + a * (0.5 - d / 2) + (a ? 0 : c), topY(t) + 0.006 + r() * 0.012, t.wz + b * (0.5 - d / 2) + (b ? 0 : c), a ? d : w, 0.02, b ? d : w, pick(r, pal)]);
+        flat.push([t.wx + a * (0.5 - d / 2) + (a ? 0 : c), topY(t) - 0.005 + r() * 0.004, t.wz + b * (0.5 - d / 2) + (b ? 0 : c), a ? d : w, 0.02, b ? d : w, pick(r, pal)]);
         p += w;
       }
     }
