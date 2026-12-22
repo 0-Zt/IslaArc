@@ -26,8 +26,11 @@ function applyClock(f: number) {
   let k = 0; while (k < KEYS.length - 2 && f > KEYS[k + 1][0]) k++;
   const [fa, a] = KEYS[k], [fb, b] = KEYS[k + 1];
   const t = fb > fa ? (f - fa) / (fb - fa) : 0, e = t * t * (3 - 2 * t);
-  // the sun crosses the sky by day; the moon takes a lower arc by night
-  const az = f < 0.62 ? 80 - 190 * (f / 0.62) : 70 - 100 * ((f - 0.62) / 0.38);
+  // the sun lights one side of things in the morning and the other in the afternoon, passing quickly
+  // through the middle: straight behind the camera everything looks flat and hides its own shadow.
+  // By night the moon walks the same way back, so the light never jumps.
+  const s = 1 - 2 * f / 0.62, n = (f - 0.62) / 0.38;
+  const az = f < 0.62 ? 45 + 62 * Math.sign(s) * Math.abs(s) ** 0.6 : -17 + 124 * n * n * (3 - 2 * n);
   applyBlend(a, b, e, az);
   nightK = (a === 'noche' ? 1 - e : 0) + (b === 'noche' ? e : 0);
   if (a === 'noche' && b === 'noche') nightK = 1;

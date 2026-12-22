@@ -119,7 +119,7 @@ function buildTree(type: TreeType, s: number, seed: number) {
     crownV = crown('abedul', lobes, r, 2.2);
   }
   const tg = mergeGeometries(trunk);
-  const cg = meshVoxels(crownV, 0, base, 0, 3);
+  const cg = meshVoxels(crownV, 0, base, 0, 3, true);   // with its underside: it shows when the tree falls
   cg.translate(0, -pivot, 0); cg.computeBoundingBox(); cg.computeBoundingSphere();
   return { tg, cg, pivot };
 }

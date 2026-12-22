@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { vbox, MAT } from '../assets/voxel';
+import { vbox, MAT, blockMeshes } from '../assets/voxel';
 import { makeCanvas } from '../core/canvas';
 import { hash } from '../core/random';
 
@@ -32,7 +32,7 @@ const seaTex = new THREE.CanvasTexture(makeCanvas(64, 64, x => {
   for (let k = 0; k < 26; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(160,220,255,.35)' : 'rgba(30,90,150,.35)'; x.fillRect(Math.random() * 64, Math.random() * 64, 6 + Math.random() * 12, 1 + Math.random() * 2); }
 }));
 seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.magFilter = THREE.NearestFilter; seaTex.repeat.set(12, 12);
-export const SEA_MAT = new THREE.MeshLambertMaterial({ map: seaTex, transparent: true, opacity: 0.82, depthWrite: false });
+export const SEA_MAT = new THREE.MeshLambertMaterial({ map: seaTex, color: '#8fb4bc', transparent: true, opacity: 0.86, depthWrite: false });
 export function seaScroll(dt: number) { seaTex.offset.x += dt * 0.012; seaTex.offset.y += dt * 0.006; }
 /** The sea around the burning island: the same water, greyer under the ash. */
 export const SEA_DARK = SEA_MAT.clone(); SEA_DARK.color = new THREE.Color(0.58, 0.66, 0.72);
@@ -46,10 +46,7 @@ export const cellPos = (x: number, z: number, y = 0) => new THREE.Vector3(CAVE_X
 type L = THREE.BufferGeometry[];
 const P = () => ({ stone: [] as L, brick: [] as L, plank: [] as L, bark: [] as L, thatch: [] as L });
 function merge(parts: Record<string, L>, into: THREE.Group, shadow = true) {
-  for (const [k, list] of Object.entries(parts)) {
-    if (!list.length) continue;
-    const m = new THREE.Mesh(mergeGeometries(list), (MAT as any)[k]); m.castShadow = shadow; m.receiveShadow = true; into.add(m);
-  }
+  for (const m of blockMeshes(parts, shadow)) into.add(m);
 }
 const H = (x: number, z: number, s = 0) => hash(x * 13 + s, z * 7 + s * 3, 91 + s);
 const pick = <T>(a: T[], x: number, z: number, s = 0) => a[Math.floor(H(x, z, s) * a.length) % a.length];
@@ -136,7 +133,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   const addGlow = (k: keyof typeof GLOW, g: THREE.BufferGeometry) => { (glowParts[k] = glowParts[k] || []).push(g); };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
 
-  const FLOOR = torre ? ['#8a6a46', '#94724c', '#7e6040', '#8e6e48'] : volcan ? ['#867e79', '#8e857f', '#7c7571', '#89817a'] : ['#6a5c50', '#72624f', '#655648', '#6e5f52'];
+  const FLOOR = torre ? ['#8a6a46', '#94724c', '#7e6040', '#8e6e48'] : volcan ? ['#867e79', '#8a817c', '#817a75', '#877f79'] : ['#6a5c50', '#6e5f4f', '#67594b', '#6b5d50'];
   const MOSS = volcan ? ['#6e6662', '#766c66', '#6a625e'] : ['#5c6a40', '#647345', '#556238'];
   let ROCK = torre ? ['#b8b0a4', '#c4bcb0', '#aaa296', '#bcb4a8'] : ['#3e3a44', '#47424d', '#38343e', '#4c4651'], DEEP = torre ? '#5a544c' : '#16141a';
   let FLOORC = FLOOR;
@@ -147,7 +144,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     ROCK = ROCK.map((c, i) => mix(c, ['#2a3248', '#323a52', '#262e42', '#363e58'][i]));
     DEEP = mix(DEEP, '#0a0e18');
   }
-  const GRASS = ['#6fae4a', '#78b850', '#66a444', '#73b04c'], SAND = ['#e8d8a0', '#e0d098', '#ecdca8'];
+  const GRASS = ['#6fae4a', '#73b24d', '#6caa48', '#70af4b'], SAND = ['#e8d8a0', '#e5d59d', '#eadaa4'];
   const land = (q: string) => q !== 'w' && q !== '#';
   if (isla) {
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(W + 90, Hh + 90), SEA_MAT); sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -0.12, Hh / 2); sea.renderOrder = 1; root.add(sea);

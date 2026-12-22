@@ -24,7 +24,7 @@ import type { CharId, ToolKey } from '../assets/characters';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT } from '../assets/voxel';
 import { startBattle, battleActive, battleFocus, tickBattle, golemPose, salamanderPose, releaseFoe, type FoeId } from './battle';
-import { lifeStart, lifeStop, tickLife, scareBats, type Light } from '../world/cavelife';
+import { lifeStart, lifeStop, tickLife, scareBats, type Light, CAM_Y, CAM_Z } from '../world/cavelife';
 
 /* The volcano cave, explored like the old handheld adventures: the figures walk in a line,
    one cell at a time, with the arrows (or by tapping the floor) and the A button looks, pushes,
@@ -431,7 +431,7 @@ function toDepths() {
 function rockAside(r: THREE.Group) { r.position.set(-0.78, -0.05, -0.55); r.rotation.set(0, 0.5, 0.25); r.scale.setScalar(0.92); }
 function markOn(m: { glow: THREE.Mesh; who: string }) { const mat = m.glow.material as THREE.MeshBasicMaterial; mat.color.set(({ arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0' } as Record<string, string>)[m.who] || '#ffffff').multiplyScalar(2.2); }
 function doorLit(d: NonNullable<FloorView['alfDoor']>) { const cols = ['#e0a070', '#8ad96b', '#ff8a40', '#6ab8f0']; d.hands.forEach((h, i) => (h.material as THREE.MeshBasicMaterial).color.set(cols[i]).multiplyScalar(2.2)); (d.fifth.material as THREE.MeshBasicMaterial).color.setRGB(1.6, 1.5, 1.2); (d.seam.material as THREE.MeshBasicMaterial).color.setRGB(1.2, 1.1, 0.8); }
-const OFF = new THREE.Vector3(0, 16, 8.4);   // high and from the south, like the handheld games
+const OFF = new THREE.Vector3(0, CAM_Y, CAM_Z);   // from the south, like the handheld games, but low enough to see the faces
 function caveZoom() { const a = innerWidth / innerHeight; return Math.max(0.8, Math.min(2.6, 2 * FR * a / (a < 1 ? 9.5 : 14))); }
 addEventListener('resize', () => { if (active) { camera.zoom = caveZoom(); camera.updateProjectionMatrix(); } });
 
@@ -1475,7 +1475,7 @@ export function tickCave(dt: number, T: number) {
   // bats, beetles, drips and the darkness that only opens around light
   const ls: Light[] = []; for (const f of glowSpots) { const l = f(); if (l) ls.push(l); }
   if (zone === 'hondo') remember(L.x, L.z);
-  if (theme() === 'cueva') tickLife(dt, T, L.c.root.position, ls, (L.c.id === 'brasa' && S.flags.corazon ? 7 : 4.6) + (zone === 'hondo' ? 1.2 : 0), zone === 'hondo' ? memory : undefined);
+  if (theme() === 'cueva') tickLife(dt, T, L.c.root.position, ls, (L.c.id === 'brasa' && S.flags.corazon ? 7.6 : 5.6) + (zone === 'hondo' ? 1.2 : 0), zone === 'hondo' ? memory : undefined);
   else tickZoneLife(dt, T, L.c.root.position);
   // camera follows the leader
   const bf = battleFocus();

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { detailTex } from '../core/canvas';
 import { hash } from '../core/random';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { worldFx, worldU } from '../render/shading';
 
 /* Voxel building blocks shared by every asset.
    A block carries its colour per vertex; a grey detail texture adds pixel texture on top. */
@@ -133,9 +135,39 @@ export const TEX = {
 const texMat = (map: THREE.Texture, boost = 1.14) =>
   new THREE.MeshLambertMaterial({ vertexColors: true, map, color: new THREE.Color(boost, boost, boost) });
 
-export const MAT = {
+export type MatKey = 'leaf' | 'needle' | 'bark' | 'birch' | 'stone' | 'brick' | 'thatch' | 'plank' | 'clay';
+export const MAT: Record<MatKey, THREE.MeshLambertMaterial> = {
   leaf: texMat(TEX.leaf), needle: texMat(TEX.needle), bark: texMat(TEX.bark), birch: texMat(TEX.birch),
   stone: texMat(TEX.stone), brick: texMat(TEX.brick), thatch: texMat(TEX.thatch), plank: texMat(TEX.plank),
   clay: texMat(TEX.clay, 1.08),
 };
-export type MatKey = keyof typeof MAT;
+worldFx(MAT.leaf, 'leaf'); worldFx(MAT.needle, 'leaf');
+
+/* Stone, brick, straw, planks and bark used to be separate materials, so a house was five draw calls
+   (ten with its shadow). Their textures are now the layers of one texture array: a model is one mesh. */
+const LAYERS: MatKey[] = ['bark', 'birch', 'stone', 'brick', 'thatch', 'plank', 'clay'];
+{
+  const px = new Uint8Array(16 * 16 * 4 * LAYERS.length);
+  LAYERS.forEach((k, n) => {
+    const d = (TEX[k].image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 16, 16).data;
+    for (let y = 0; y < 16; y++) px.set(d.subarray((15 - y) * 64, (16 - y) * 64), (n * 16 + y) * 64);   // canvases start at the top, data at the bottom
+  });
+  const t = new THREE.DataArrayTexture(px, 16, 16, LAYERS.length);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  worldU.wBlocks.value = t;
+}
+export const BLOCK_MAT = worldFx(new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.14, 1.14, 1.14) }), 'block');
+/** The meshes of a model made of blocks: one for everything solid, one more for its leaves if it has any. */
+export function blockMeshes(parts: Partial<Record<MatKey, THREE.BufferGeometry[]>>, shadow = true) {
+  const solid: THREE.BufferGeometry[] = [], out: THREE.Mesh[] = [];
+  const mesh = (g: THREE.BufferGeometry, m: THREE.Material) => { const o = new THREE.Mesh(g, m); o.castShadow = shadow; o.receiveShadow = true; out.push(o); };
+  for (const [k, list] of Object.entries(parts) as [MatKey, THREE.BufferGeometry[]][]) {
+    if (!list.length) continue;
+    const g = mergeGeometries(list), n = LAYERS.indexOf(k);
+    if (n < 0) { mesh(g, MAT[k]); continue; }
+    g.setAttribute('layer', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); solid.push(g);
+  }
+  if (solid.length) mesh(solid.length > 1 ? mergeGeometries(solid) : solid[0], BLOCK_MAT);
+  return out;
+}

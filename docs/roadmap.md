@@ -285,12 +285,24 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Capítulo 13 · Las Profundidades** (9 metas, 3 etapas; premio +25 ★). El capítulo 14, **El origen**, queda anunciado.
 - Arreglos: el agua de las cuevas ahora se ve como agua (antes parecía suelo); el letrero del piso cabe en el celular.
 
+## Luz, viento y agua (v0.23)
+
+- **Luz de lado:** el sol ilumina un costado en la mañana y el otro en la tarde, así todo tiene volumen y sombra. El atardecer y la noche se leen mejor.
+- **Nubes y viento:** sombras de nubes que cruzan la isla y el mar; el pasto y las copas se mueven por ráfagas.
+- **Suelo:** el pasto y la arena invaden a sus vecinos con bordes irregulares, hay manchas de color amplias y más pasto. La línea del bosque solo se ve al plantar.
+- **Mar:** laguna por escalones, oleaje, red de luz en lo bajo y espuma que respira.
+- **Color:** un ajuste final baja el verde neón y junta la paleta.
+- **Figuras:** los ojos ya no quedan hundidos en la cara. **El Ceibo** tiene copa de verdad, con flores.
+- **Exploración:** cámara más baja, cuevas más claras y sin anillos.
+- **Rendimiento:** el suelo, las grandes olas y cada edificio se dibujan de una vez: de unas 440 órdenes de dibujo a unas 256 con la isla construida.
+- Código nuevo en `src/render/shading.ts`.
+
 ## Pendiente
 
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
 - **Hierba alta en la isla principal**, un modelo de verdad para el faro que se ve desde el mar, revisar la dificultad del gólem.
-- **Siguiente:** el origen: la ciudad de los Alfareros, la quinta figura y el final (v0.23 en adelante). El orden completo está en docs/vision.md y docs/plan-figuras.md.
+- **Siguiente:** el origen: la ciudad de los Alfareros, la quinta figura y el final (después de las propuestas de docs/propuesta-isla-viva.md). El orden completo está en docs/vision.md y docs/plan-figuras.md.
 
 ## Decisiones tomadas
 

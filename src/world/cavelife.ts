@@ -17,12 +17,19 @@ type Walk = (x: number, z: number) => boolean;
 /* ---------- darkness: a sheet above the room with holes cut where there is light ---------- */
 const DK = 256, SHEET_Y = 2.75;
 const dark = makeCanvas(DK, DK, () => {});
-const darkTex = new THREE.CanvasTexture(dark);
+const darkTex = new THREE.CanvasTexture(dark); darkTex.colorSpace = THREE.SRGBColorSpace;
 const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: darkTex, transparent: true, depthWrite: false, fog: false }));
 sheet.rotation.x = -Math.PI / 2; sheet.renderOrder = 50;
 let box = { x0: 0, z0: 0, w: 1, h: 1 };
-/** The camera looks down at about 62°, so a light on the floor shows through the sheet a bit closer to the camera. */
-const SHIFT = (SHEET_Y - 0.5) / (16 / 8.4);
+/* A pinch of noise on the sheet: without it, 8-bit alpha over near-black shows as rings around each light. */
+(sheet.material as THREE.MeshBasicMaterial).onBeforeCompile = sh => {
+  sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+  diffuseColor.a = clamp(diffuseColor.a + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.022, 0.0, 1.0);`);
+};
+/** Where the exploration camera hangs, seen from the figure: about 55° over the ground. */
+export const CAM_Y = 14.8, CAM_Z = 10.4;
+/** The camera looks down at an angle, so a light on the floor shows through the sheet a bit closer to the camera. */
+const SHIFT = (SHEET_Y - 0.5) / (CAM_Y / CAM_Z);
 
 /* everything that glows by itself is drawn after the darkness, so it still shines in the dark */
 const glowMat = (c: THREE.Color) => new THREE.MeshBasicMaterial({ color: c, transparent: true, depthWrite: false });
@@ -219,13 +226,13 @@ export function tickLife(dt: number, T: number, lead: THREE.Vector3, lights: Lig
   // ---- darkness (redrawn every other frame)
   darkAcc += dt; if (darkAcc < 0.03) return; darkAcc = 0;
   const x = dark.getContext('2d')!, sx = DK / box.w, sz = DK / box.h;
-  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, DK, DK); x.fillStyle = 'rgba(5,3,2,0.95)'; x.fillRect(0, 0, DK, DK);
+  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, DK, DK); x.fillStyle = 'rgba(22,16,28,0.86)'; x.fillRect(0, 0, DK, DK);
   x.globalCompositeOperation = 'destination-out';
   // cells already explored stay faintly visible (the Depths: a map you draw by walking)
   if (memory) { x.fillStyle = 'rgba(0,0,0,0.5)'; for (const [wx, wz] of memory) x.fillRect((wx - 0.5 - box.x0) * sx, (wz - 0.5 + SHIFT - box.z0) * sz, sx + 0.5, sz + 0.5); }
   const hole = (wx: number, wz: number, r: number, k = 1) => {
     const px = (wx - box.x0) * sx, pz = (wz + SHIFT - box.z0) * sz, pr = r * sx;
-    const gr = x.createRadialGradient(px, pz, pr * 0.15, px, pz, pr);
+    const gr = x.createRadialGradient(px, pz, pr * 0.25, px, pz, pr);
     for (let i = 0; i <= 8; i++) { const t = i / 8, e = 1 - t * t * (3 - 2 * t); gr.addColorStop(t, `rgba(0,0,0,${(k * e).toFixed(3)})`); }   // smooth edge, no visible rings
     x.fillStyle = gr; x.beginPath(); x.arc(px, pz, pr, 0, Math.PI * 2); x.fill();
   };

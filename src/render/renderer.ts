@@ -3,11 +3,12 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   EffectComposer, RenderPass, EffectPass, BloomEffect, TiltShiftEffect,
-  VignetteEffect, ToneMappingEffect, ToneMappingMode, KernelSize,
+  VignetteEffect, ToneMappingEffect, ToneMappingMode, KernelSize, Effect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { makeCanvas, pixTex } from '../core/canvas';
 import { rng } from '../core/random';
+import { worldU } from './shading';
 
 export const IS_TOUCH = matchMedia('(pointer:coarse)').matches || innerWidth < 820;
 /* The 3D view renders at up to 1.5× on "Baja" and 2× on "Alta"; the interface is HTML, so it stays sharp at full resolution.
@@ -117,7 +118,7 @@ export interface Gfx {
   v?: number;
 }
 const GFX_KEY = 'isla-arcilla-gfx';
-export const GFX_DEFAULT: Gfx = { quality: IS_TOUCH ? 'baja' : 'alta', tilt: 0.35, tiltFollow: true, ao: 'off', bloom: true, vignette: true, shadows: true, fps: false, cap60: true, daycycle: true, sound: true, vfx: 80, vamb: 80, bigtext: false, v: 2 };
+export const GFX_DEFAULT: Gfx = { quality: IS_TOUCH ? 'baja' : 'alta', tilt: 0.2, tiltFollow: true, ao: 'off', bloom: true, vignette: true, shadows: true, fps: false, cap60: true, daycycle: true, sound: true, vfx: 80, vamb: 80, bigtext: false, v: 2 };
 export const gfx: Gfx = { ...GFX_DEFAULT };
 try {
   const saved = JSON.parse(localStorage.getItem(GFX_KEY) || '{}');
@@ -134,6 +135,23 @@ export const bloom = new BloomEffect({ intensity: 0.6, luminanceThreshold: 0.92,
 let focusY = 0, clearK = 0;
 
 function tiltParams(t: number) { const focusArea = 0.6 - 0.36 * t; return { focusArea, feather: focusArea * 0.6 }; } // the soft edge must stay narrower than the sharp band
+
+/* Colour grading, merged into the same pass as the other effects: greens lose their neon edge,
+   shadows lean to blue and lights to cream, so grass, wood and clay sit in one palette. */
+class GradeEffect extends Effect {
+  constructor() {
+    super('GradeEffect', `
+void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
+  vec3 c = inputColor.rgb;
+  float g = max(0.0, c.g - max(c.r, c.b));
+  c.g -= g * 0.13; c.r += g * 0.11; c.b += g * 0.03;
+  float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  c = mix(vec3(l), c, 0.97);
+  c *= mix(vec3(0.92, 0.98, 1.12), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.45, l));
+  outputColor = vec4(max(c, 0.0), inputColor.a);
+}`);
+  }
+}
 
 function buildComposer() {
   composer?.dispose();
@@ -160,6 +178,7 @@ function buildComposer() {
   }
   if (gfx.vignette) effects.push(new VignetteEffect({ offset: 0.32, darkness: 0.42 }));
   effects.push(new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL }));
+  effects.push(new GradeEffect());
   composer.addPass(new EffectPass(camera, ...effects));
   composer.setSize(innerWidth, innerHeight);
   sun.castShadow = gfx.shadows;
@@ -220,10 +239,10 @@ export function render(dt: number) { composer.render(dt); }
 
 /* ---------- time of day ---------- */
 const TIMES = {
-  manana: { sky: ['#7fb8e8', '#cfe6f2', '#ffe2c0'], fog: '#e8e6dc', hemi: ['#ffe9d0', '#5a6a40', 0.6], sun: ['#ffd2a0', 3.4], el: 34, rim: ['#9fc4ff', 0.45], env: 0.2, glow: 1 },
-  mediodia: { sky: ['#5aa6e6', '#9fd0f0', '#d8eef8'], fog: '#cfe8f5', hemi: ['#d8efff', '#5b7a3c', 0.85], sun: ['#fff4e2', 3.2], el: 62, rim: ['#bcd6ff', 0.3], env: 0.3, glow: 0.8 },
-  atardecer: { sky: ['#34407e', '#c0688a', '#ffac68'], fog: '#d89078', hemi: ['#ffb088', '#4a3444', 0.5], sun: ['#ff8638', 4.3], el: 17, rim: ['#7a86ff', 0.6], env: 0.15, glow: 1.4 },
-  noche: { sky: ['#070b1e', '#141e40', '#243458'], fog: '#1a2444', hemi: ['#5a70b8', '#101820', 0.45], sun: ['#8aa8ff', 1.2], el: 50, rim: ['#5a6aff', 0.3], env: 0.08, glow: 2.6 },
+  manana: { sky: ['#7fb8e8', '#cfe6f2', '#ffe2c0'], fog: '#e8e6dc', hemi: ['#e6eaff', '#76784e', 1.15], sun: ['#ffdcae', 4.3], el: 38, rim: ['#9fc4ff', 0.45], env: 0.2, glow: 1, cloud: 0.5 },
+  mediodia: { sky: ['#5aa6e6', '#9fd0f0', '#d8eef8'], fog: '#cfe8f5', hemi: ['#d8efff', '#5b7a3c', 0.85], sun: ['#fff0d8', 3.6], el: 54, rim: ['#bcd6ff', 0.3], env: 0.3, glow: 0.8, cloud: 0.55 },
+  atardecer: { sky: ['#34407e', '#c0688a', '#ffac68'], fog: '#d89078', hemi: ['#e0b4d0', '#6a5060', 1.25], sun: ['#ff9e58', 4.4], el: 22, rim: ['#8a90ff', 0.8], env: 0.15, glow: 1.4, cloud: 0.35 },
+  noche: { sky: ['#070b1e', '#141e40', '#243458'], fog: '#1a2444', hemi: ['#8398e8', '#2a3452', 1.1], sun: ['#a8c0ff', 1.9], el: 46, rim: ['#5a6aff', 0.3], env: 0.08, glow: 2.6, cloud: 0.3 },
 } as const;
 export type TimeKey = keyof typeof TIMES;
 export let glowMul = 1;
@@ -250,23 +269,23 @@ export function applyBlend(ka: TimeKey, kb: TimeKey, k: number, azimuth = 35) {
   hemi.intensity = L(a.hemi[2], b.hemi[2]) + env * 1.6; // stands in for the environment light the physical materials used to get
   sun.color.set(mixHex(a.sun[0], b.sun[0], k)); sun.intensity = L(a.sun[1], b.sun[1]); sunEl = L(a.el, b.el); sunAz = azimuth;
   rim.color.set(mixHex(a.rim[0], b.rim[0], k)); rim.intensity = L(a.rim[1], b.rim[1]);
-  scene.environmentIntensity = env; glowMul = L(a.glow, b.glow);
+  scene.environmentIntensity = env; glowMul = L(a.glow, b.glow); worldU.wCloud.value = L(a.cloud, b.cloud);
   placeSun();
 }
-export function applyTime(k: TimeKey) { applyBlend(k, k, 0); }
+export function applyTime(k: TimeKey) { applyBlend(k, k, 0, 100); }
 
 /* ---------- underground: the volcano cave has its own light ---------- */
 let caveMode = false;
-const CAVE_BG = new THREE.Color('#0d0907');
+const CAVE_BG = new THREE.Color('#16101c');
 /** Switches the cave lighting on (dark, warm, light from the lanterns) or back to the island sky. */
 export function setCaveMode(on: boolean) {
   caveMode = on;
   const fog = scene.fog as THREE.Fog;
   if (on) {
     scene.background = CAVE_BG; fog.color.copy(CAVE_BG); fog.near = 21; fog.far = 34;
-    hemi.color.set('#aaa0bc'); hemi.groundColor.set('#2a2018'); hemi.intensity = 1.15;
+    hemi.color.set('#b4aed0'); hemi.groundColor.set('#3a3028'); hemi.intensity = 1.7;
     sun.color.set('#ffcf9a'); sun.intensity = 1.3; sunEl = 70; sunAz = 100;
-    rim.intensity = 0; scene.environmentIntensity = 0.04; glowMul = 2.2;
+    rim.intensity = 0; scene.environmentIntensity = 0.04; glowMul = 2.2; worldU.wCloud.value = 0;
     placeSun();
   } else {
     scene.background = skyTex; fog.near = 50; fog.far = 110; skySig = '';

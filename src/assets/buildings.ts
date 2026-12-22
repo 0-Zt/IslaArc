@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { vbox, MAT, type MatKey } from './voxel';
+import { vbox, MAT, blockMeshes, type MatKey } from './voxel';
+import { Voxels, meshVoxels } from './voxmesh';
+import { rng } from '../core/random';
 import { modelBrasero, type Sym, type Design } from './ruins';
 /** Which brazier the next 'brasero' model is (set by the ruins code just before it creates one). */
 let braseroNext: [Design, Sym] = ['runas', 'spiral'];
@@ -11,10 +13,7 @@ export function setBraseroNext(d: Design, s: Sym) { braseroNext = [d, s]; }
 type Parts = Partial<Record<MatKey, THREE.BufferGeometry[]>>;
 export function group(parts: Parts) {
   const g = new THREE.Group();
-  for (const [k, list] of Object.entries(parts) as [MatKey, THREE.BufferGeometry[]][]) {
-    if (!list.length) continue;
-    const m = new THREE.Mesh(mergeGeometries(list), MAT[k]); m.castShadow = true; m.receiveShadow = true; g.add(m);
-  }
+  for (const m of blockMeshes(parts)) g.add(m);
   return g;
 }
 const parts = () => ({ stone: [], brick: [], thatch: [], plank: [], bark: [] } as Record<'stone' | 'brick' | 'thatch' | 'plank' | 'bark', THREE.BufferGeometry[]>);
@@ -195,16 +194,23 @@ export function modelScaffold(w: number, d: number, h: number) {
 
 /** The Ceibo: a huge tree from the jungle seed, with buttress roots, a wide crown in layers, pink flowers and seed pods. */
 export function modelCeibo(): Model {
-  const M = parts(), L: THREE.BufferGeometry[] = [];
-  vbox(M.stone, 0, 0.04, 0, 1.9, 0.08, 1.9, '#6a5a3e');
+  const M = parts();
+  vbox(M.stone, 0, 0.03, 0, 1.7, 0.06, 1.7, '#5e8a3c'); vbox(M.stone, 0, 0.05, 0, 1.2, 0.08, 1.2, '#6a5a3e');
   vbox(M.bark, 0, 1.1, 0, 0.62, 2.2, 0.62, '#7a5634'); vbox(M.bark, 0.05, 1.6, 0.05, 0.5, 1.2, 0.5, '#6a4a2c');
   for (const [a, b] of [[0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45], [0.32, 0.32], [-0.32, -0.32]]) vbox(M.bark, a, 0.22, b, Math.abs(a) > 0.1 && Math.abs(b) > 0.1 ? 0.22 : a ? 0.4 : 0.16, 0.44, Math.abs(a) > 0.1 && Math.abs(b) > 0.1 ? 0.22 : b ? 0.4 : 0.16, '#6a4a2c');
   for (const [a, b, s] of [[0.7, 0.2, 1.0], [-0.6, 0.3, 0.9], [0.1, -0.6, 0.9]]) vbox(M.bark, a * 0.6, 2.1, b * 0.6, 0.18, 0.18, 0.18 * s + 0.6, '#6a4a2c');
-  const layers: [number, number, string][] = [[2.25, 2.6, '#3a7a30'], [2.6, 2.2, '#4a8a3a'], [2.95, 1.6, '#559640'], [3.25, 0.9, '#62a448']];
-  for (const [y, s, c] of layers) vbox(L, 0, y, 0, s, 0.4, s, c);
-  for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2, r = 0.8 + (k % 3) * 0.2; vbox(L, Math.cos(a) * r, 2.5 + (k % 2) * 0.35, Math.sin(a) * r, 0.14, 0.1, 0.14, k % 3 ? '#f8a8c8' : '#ffd84a'); }
+  // the crown: heavy rounded lobes of small voxels, like the island's trees but older, with pink and golden blossom
+  const q = 1 / 11, v = new Voxels(q), r = rng(77), pal = ['#93dc62', '#6cc248', '#4fa83a', '#3c8c30', '#2c6c28'].map(h => new THREE.Color(h));
+  const lobe = (x: number, y: number, z: number, rx: number, ry: number) => v.ellipsoid(x / q, y / q, z / q, rx / q, ry / q, rx / q, (_x, ny) => pal[Math.max(0, Math.min(4, Math.round((1 - ny) * 1.9 + r() * 1.1 - 0.2)))]);
+  lobe(0, 2.55, 0, 1.05, 0.5);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + r() * 0.4; lobe(Math.cos(a) * 0.82, 2.4 + r() * 0.35, Math.sin(a) * 0.82, 0.42 + r() * 0.16, 0.32 + r() * 0.08); }
+  for (let k = 0; k < 4; k++) { const a = k * 1.7 + 0.5; lobe(Math.cos(a) * 0.42, 2.95 + r() * 0.15, Math.sin(a) * 0.42, 0.48, 0.32); }
+  lobe(0.05, 3.25, -0.05, 0.4, 0.26);
+  const pink = new THREE.Color('#f8a8c8'), gold = new THREE.Color('#ffd84a');
+  for (const [x, y, z] of v.surface()) { const n = r(); if (n < 0.09) v.del(x, y, z); else if (n < 0.125) v.set(x, y, z, n < 0.115 ? pink : gold); }
   for (let k = 0; k < 5; k++) { const a = k * 1.3; vbox(M.bark, Math.cos(a) * 0.9, 1.9, Math.sin(a) * 0.9, 0.1, 0.18, 0.1, '#8a5a2e'); }
-  return { group: group({ ...M, leaf: L }), smoke: [0, 3.4, 0] };
+  const g = group(M), crown = new THREE.Mesh(meshVoxels(v, 0, 0, 0, 3), MAT.leaf); crown.castShadow = crown.receiveShadow = true; g.add(crown);
+  return { group: g, smoke: [0, 3.4, 0] };
 }
 /** A clay helper: a small blue figure with white eyes; its arm (named 'helperArm') swings a tool.
     Built apart from the merged building so it can move. */

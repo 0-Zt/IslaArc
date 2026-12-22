@@ -2,8 +2,7 @@ import * as THREE from 'three';
 import HONDO from '../data/hondo.json';
 import { emit } from '../core/events';
 import { scene } from '../render/renderer';
-import { vbox, MAT, type MatKey } from '../assets/voxel';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { vbox, blockMeshes, type MatKey } from '../assets/voxel';
 import { S, afford, pay, gain, type ResKey, type Cost } from './state';
 import { buildings, isDone, type Building } from './buildings';
 import { addStars } from './progress';
@@ -90,7 +89,7 @@ function model(): THREE.Group {
   vbox(P.thatch, 0.18, 0.78, 0.12, 0.3, 0.03, 0.3, '#e0c070'); vbox(P.thatch, 0.18, 0.83, 0.12, 0.14, 0.08, 0.14, '#d4a444');
   vbox(P.stone, 0.13, 0.68, 0.19, 0.03, 0.03, 0.01, '#2a1e18'); vbox(P.stone, 0.23, 0.68, 0.19, 0.03, 0.03, 0.01, '#2a1e18');
   const g = new THREE.Group();
-  for (const [k, list] of Object.entries(P)) { if (!list.length) continue; const m = new THREE.Mesh(mergeGeometries(list), (MAT as any)[k]); m.castShadow = true; m.receiveShadow = true; g.add(m); }
+  for (const m of blockMeshes(P)) g.add(m);
   // a lantern at the stern
   const l = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.6, 0.6) })); l.position.set(-0.32, 0.6, -0.85); g.add(l);
   return g;

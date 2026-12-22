@@ -35,7 +35,7 @@ export function markForestZone(seed: number) {
   }
 }
 
-const edgeMat = new THREE.MeshBasicMaterial({ color: '#e4ff9a', transparent: true, opacity: 0.6, depthWrite: false });
+const edgeMat = new THREE.MeshBasicMaterial({ color: '#e4ff9a', transparent: true, opacity: 0.0, depthWrite: false });
 let edge: THREE.Mesh | null = null;
 /** Dashed green line along the border of each forest zone. */
 export function buildForestEdge() {
@@ -50,10 +50,10 @@ export function buildForestEdge() {
     }
   }
   if (!parts.length) return;
-  edge = new THREE.Mesh(mergeGeometries(parts), edgeMat); edge.renderOrder = 3; worldGroup.add(edge);
+  edge = new THREE.Mesh(mergeGeometries(parts), edgeMat); edge.renderOrder = 3; edge.visible = edgeMat.opacity > 0; worldGroup.add(edge);
 }
-/** The zone edge stands out while the player is planting. */
-export function emphasiseForest(on: boolean) { edgeMat.opacity = on ? 0.95 : 0.6; }
+/** The zone edge only shows while the player is planting: the rest of the time the woods speak for themselves. */
+export function emphasiseForest(on: boolean) { edgeMat.opacity = on ? 0.95 : 0; if (edge) edge.visible = on; }
 
 /* ---------- stumps ---------- */
 interface Regrow { tile: Tile; type: TreeType; at: number }

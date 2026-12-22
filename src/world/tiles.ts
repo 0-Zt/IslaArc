@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makeCanvas, pixTex, px } from '../core/canvas';
+import { worldFx } from '../render/shading';
 import { rng, vnoise, pick, type Rng } from '../core/random';
 
 /* Ground tile textures: 16x16 pixel-art tops, 16x8 sides, three variants each. */
@@ -83,13 +84,25 @@ export const TILE_DEFS: Record<string, { name: string; side: Side; draw: Draw }>
   } },
 };
 
-const topTex: Record<string, THREE.Texture[]> = {};
+/* Every tile texture lives in one atlas, so the whole ground is a single draw call (it was about 40).
+   Cells are 16×16 and aligned, so the smaller mip levels never mix two neighbours. */
+const CELL = 16, COLS = 8, ATLAS = CELL * COLS;
+const atlas = makeCanvas(ATLAS, ATLAS, () => {});
+let cells = 0;
+export type Cell = [number, number, number, number];   // u0, v0, u1, v1
+function addCell(c: HTMLCanvasElement): Cell {
+  const cx = (cells % COLS) * CELL, cy = Math.floor(cells / COLS) * CELL, x = atlas.getContext('2d')!; cells++;
+  for (let y = 0; y < CELL; y += c.height) x.drawImage(c, cx, cy + y);
+  const e = 0.02;   // a hair inside the cell, so edges never pick the neighbour's texel
+  return [(cx + e) / ATLAS, 1 - (cy + c.height - e) / ATLAS, (cx + CELL - e) / ATLAS, 1 - (cy + e) / ATLAS];
+}
+const topCell: Record<string, Cell[]> = {};
 Object.keys(TILE_DEFS).forEach((k, ti) => {
-  topTex[k] = [0, 1, 2].map(v => { const r = rng(1000 + ti * 97 + v * 13); return pixTex(makeCanvas(16, 16, (x, w, h) => TILE_DEFS[k].draw(x, r, w, h))); });
+  topCell[k] = [0, 1, 2].map(v => { const r = rng(1000 + ti * 97 + v * 13); return addCell(makeCanvas(16, 16, (x, w, h) => TILE_DEFS[k].draw(x, r, w, h))); });
 });
 
 const sideTex = (seed: number, draw: (x: CanvasRenderingContext2D, r: Rng, w: number, h: number) => void) =>
-  pixTex(makeCanvas(16, 8, (x, w, h) => draw(x, rng(seed), w, h)));
+  addCell(makeCanvas(16, 8, (x, w, h) => draw(x, rng(seed), w, h)));
 const SIDE_TEX = {
   // grass hanging over the edge in ragged drips, over warm dirt with big soft blotches
   grass: sideTex(55, (x, r, w, h) => {
@@ -134,14 +147,9 @@ const SIDE_TEX = {
   }),
 };
 
-const std = (map: THREE.Texture) => new THREE.MeshLambertMaterial({ map, vertexColors: true }); // vertex colours carry the baked occlusion
-export const SIDE_MAT = Object.fromEntries(Object.entries(SIDE_TEX).map(([k, t]) => [k, std(t)])) as Record<keyof typeof SIDE_TEX, THREE.MeshLambertMaterial>;
-const topCache = new Map<string, THREE.MeshLambertMaterial>();
-export function topMat(type: string, variant: number) {
-  const key = type + variant;
-  let m = topCache.get(key);
-  if (!m) { m = std(topTex[type][variant]); topCache.set(key, m); }
-  return m;
-}
-export const sideMatFor = (type: string) => SIDE_MAT[TILE_DEFS[type].side];
+/** The one material of the ground; vertex colours carry the baked occlusion. */
+export const GROUND_MAT = worldFx(new THREE.MeshLambertMaterial({ map: pixTex(atlas), vertexColors: true }), 'ground') as THREE.MeshLambertMaterial;
+export const SIDE_CELL = SIDE_TEX;
+export const topCellOf = (type: string, variant: number) => topCell[type][variant];
+export const sideCellFor = (type: string) => SIDE_CELL[TILE_DEFS[type].side];
 export const LEVEL = 0.5;

@@ -42,13 +42,14 @@ const FACES: { n: [number, number, number]; u: [number, number, number]; v: [num
 const AO = [0.5, 0.66, 0.83, 1];
 
 /** Builds the mesh. `ox, oy, oz` is where voxel (0,0,0)'s centre sits; `uvScale` maps world units to the detail texture. */
-export function meshVoxels(vox: Voxels, ox = 0, oy = 0, oz = 0, uvScale = 2): THREE.BufferGeometry {
+export function meshVoxels(vox: Voxels, ox = 0, oy = 0, oz = 0, uvScale = 2, bottom = false): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
   const q = vox.q, h = q / 2;
   for (const [k, c] of vox.entries()) {
     const [x, y, z] = k.split(',').map(Number);
     for (const f of FACES) {
       const [nx, ny, nz] = f.n;
+      if (ny < 0 && !bottom) continue;   // the camera never looks from below
       if (vox.has(x + nx, y + ny, z + nz)) continue;
       const base = pos.length / 3, ao: number[] = [];
       for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {

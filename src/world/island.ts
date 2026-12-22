@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { scene } from '../render/renderer';
 import { rng, hash, vnoise, pick } from '../core/random';
-import { LEVEL, topMat, sideMatFor, SIDE_MAT } from './tiles';
+import { LEVEL, GROUND_MAT, topCellOf, sideCellFor, SIDE_CELL, TILE_DEFS, type Cell } from './tiles';
+import { worldFx } from '../render/shading';
 import { Voxels, meshVoxels } from '../assets/voxmesh';
 import { MAT } from '../assets/voxel';
 
@@ -145,7 +146,7 @@ scene.add(proxyGroup);
 const proxyGeo = new Map<number, THREE.BoxGeometry>();
 const proxyMat = new THREE.MeshBasicMaterial();
 
-function quad(b: Bucket, cx: number, cy: number, cz: number, n: number[], right: number[], up: number[], hw: number, hh: number, rot = 0, ao = [1, 1, 1, 1]) {
+function quad(b: Bucket, cell: Cell, cx: number, cy: number, cz: number, n: number[], right: number[], up: number[], hw: number, hh: number, rot = 0, ao = [1, 1, 1, 1]) {
   const base = b.pos.length / 3;
   const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
   const uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
@@ -154,7 +155,7 @@ function quad(b: Bucket, cx: number, cy: number, cz: number, n: number[], right:
     b.pos.push(cx + right[0] * a * hw + up[0] * c * hh, cy + right[1] * a * hw + up[1] * c * hh, cz + right[2] * a * hw + up[2] * c * hh);
     b.nor.push(n[0], n[1], n[2]);
     const [u, v] = uvs[(k + rot) % 4];
-    b.uv.push(u, v);
+    b.uv.push(cell[0] + (cell[2] - cell[0]) * u, cell[1] + (cell[3] - cell[1]) * v);
     b.col.push(ao[k], ao[k], ao[k]);
   }
   b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -163,8 +164,7 @@ function quad(b: Bucket, cx: number, cy: number, cz: number, n: number[], right:
 export function buildTerrain() {
   for (const m of terrainMeshes) { worldGroup.remove(m); m.geometry.dispose(); }
   terrainMeshes = [];
-  const buckets = new Map<THREE.Material, Bucket>();
-  const B = (m: THREE.Material) => { let b = buckets.get(m); if (!b) { b = { pos: [], nor: [], uv: [], col: [], idx: [] }; buckets.set(m, b); } return b; };
+  const b: Bucket = { pos: [], nor: [], uv: [], col: [], idx: [] };
   const sides: { n: number[]; right: number[]; di: number; dj: number }[] = [
     { n: [1, 0, 0], right: [0, 0, -1], di: 1, dj: 0 }, { n: [-1, 0, 0], right: [0, 0, 1], di: -1, dj: 0 },
     { n: [0, 0, 1], right: [1, 0, 0], di: 0, dj: 1 }, { n: [0, 0, -1], right: [-1, 0, 0], di: 0, dj: -1 },
@@ -177,34 +177,34 @@ export function buildTerrain() {
     return AO[a && b ? 0 : 3 - (a + b + c)];
   };
   for (const t of landTiles()) {
-    const top = topMat(t.type, t.variant);
+    const top = topCellOf(t.type, t.variant);
     if (t.type === 'puente') {
       // a deck of planks on four posts, with the sea showing underneath
       const y = t.h * LEVEL;
-      quad(B(top), t.wx, y, t.wz, [0, 1, 0], [1, 0, 0], [0, 0, -1], 0.5, 0.5, 0);
-      for (const s of sides) { const nb = tileAt(t.i + s.di, t.j + s.dj); if (nb && nb.h >= t.h) continue; quad(B(SIDE_MAT.wood), t.wx + s.n[0] * 0.5, y - 0.06, t.wz + s.n[2] * 0.5, s.n, s.right, [0, 1, 0], 0.5, 0.06, 0, [0.8, 0.8, 1, 1]); }
+      quad(b, top, t.wx, y, t.wz, [0, 1, 0], [1, 0, 0], [0, 0, -1], 0.5, 0.5, 0);
+      for (const s of sides) { const nb = tileAt(t.i + s.di, t.j + s.dj); if (nb && nb.h >= t.h) continue; quad(b, SIDE_CELL.wood, t.wx + s.n[0] * 0.5, y - 0.06, t.wz + s.n[2] * 0.5, s.n, s.right, [0, 1, 0], 0.5, 0.06, 0, [0.8, 0.8, 1, 1]); }
       for (const [px, pz] of [[-0.38, -0.38], [0.38, -0.38], [-0.38, 0.38], [0.38, 0.38]]) for (const s of sides) {
         const ph = (y - 0.12 + 0.45) / 2;
-        quad(B(SIDE_MAT.wood), t.wx + px + s.n[0] * 0.05, y - 0.12 - ph, t.wz + pz + s.n[2] * 0.05, s.n, s.right, [0, 1, 0], 0.05, ph, 0, [0.6, 0.6, 0.9, 0.9]);
+        quad(b, SIDE_CELL.wood, t.wx + px + s.n[0] * 0.05, y - 0.12 - ph, t.wz + pz + s.n[2] * 0.05, s.n, s.right, [0, 1, 0], 0.05, ph, 0, [0.6, 0.6, 0.9, 0.9]);
       }
       continue;
     }
     // quad corners in order: (-x,+z) (+x,+z) (+x,-z) (-x,-z) for right=+x, up=-z
     const tao = [cornerAO(t, -1, 1), cornerAO(t, 1, 1), cornerAO(t, 1, -1), cornerAO(t, -1, -1)];
-    quad(B(top), t.wx, t.h * LEVEL, t.wz, [0, 1, 0], [1, 0, 0], [0, 0, -1], 0.5, 0.5, t.rot, tao);
+    quad(b, top, t.wx, t.h * LEVEL, t.wz, [0, 1, 0], [1, 0, 0], [0, 0, -1], 0.5, 0.5, t.rot, tao);
     for (let l = 0; l <= t.h; l++) {
-      const mat = l === t.h ? sideMatFor(t.type) : l === 0 ? SIDE_MAT.deep : SIDE_MAT.under;
+      const mat = l === t.h ? sideCellFor(t.type) : l === 0 ? SIDE_CELL.deep : SIDE_CELL.under;
       const cy = l * LEVEL - LEVEL / 2;
       for (const s of sides) {
         const nb = tileAt(t.i + s.di, t.j + s.dj);
         if (nb && nb.h >= l) continue; // hidden behind the neighbour column
         // the foot of a cliff, where it meets the lower ground, gets a soft dark band
         const foot = nb && nb.h === l - 1 ? 0.62 : l === 0 ? 0.7 : 0.9;
-        quad(B(mat), t.wx + s.n[0] * 0.5, cy, t.wz + s.n[2] * 0.5, s.n, s.right, [0, 1, 0], 0.5, LEVEL / 2, 0, [foot, foot, 1, 1]);
+        quad(b, mat, t.wx + s.n[0] * 0.5, cy, t.wz + s.n[2] * 0.5, s.n, s.right, [0, 1, 0], 0.5, LEVEL / 2, 0, [foot, foot, 1, 1]);
       }
     }
   }
-  for (const [mat, b] of buckets) {
+  if (b.idx.length) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
     g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
@@ -212,7 +212,7 @@ export function buildTerrain() {
     g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
     g.setIndex(b.idx);
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, mat);
+    const m = new THREE.Mesh(g, GROUND_MAT);
     m.castShadow = true; m.receiveShadow = true;
     worldGroup.add(m); terrainMeshes.push(m);
   }
@@ -225,7 +225,9 @@ export function buildTerrain() {
     const m = new THREE.Mesh(g, proxyMat); m.position.set(t.wx, 0, t.wz); m.userData.tile = t; t.proxy = m;
     proxyGroup.add(m); tileProxies.push(m);
   }
-  proxyGroup.updateMatrixWorld(true);
+  // they never move: measured once, then left out of the per-frame matrix update (about 500 objects)
+  THREE.Object3D.prototype.updateMatrixWorld.call(proxyGroup, true);
+  proxyGroup.updateMatrixWorld = () => {};
 }
 export const terrainDrawCalls = () => terrainMeshes.length;
 
@@ -250,15 +252,39 @@ let props: THREE.InstancedMesh[] = [];
 
 const decoGeo = new THREE.BoxGeometry(1, 1, 1);
 const decoMat = new THREE.MeshLambertMaterial({ color: '#ffffff' });
-let deco: THREE.InstancedMesh | null = null;
+const grassMat = worldFx(new THREE.MeshLambertMaterial({ color: '#ffffff' }), 'grass');   // bends with the wind
+let decos: THREE.InstancedMesh[] = [];
 export function rebuildDeco() {
-  if (deco) { worldGroup.remove(deco); deco.dispose(); }
-  const list: [number, number, number, number, number, number, string][] = [];
+  for (const d of decos) { worldGroup.remove(d); d.dispose(); }
+  decos = [];
+  type Bit = [number, number, number, number, number, number, string];
+  const soft: Bit[] = [], hard: Bit[] = [], flat: Bit[] = [];   // plants that sway, pebbles that do not, and the ragged edges between grounds
+  let list = soft;
   const add = (x: number, y: number, z: number, sx: number, sy: number, sz: number, col: string) => list.push([x, y, z, sx, sy, sz, col]);
   const daisy = (x: number, y: number, z: number, r: () => number) => { const hg = 0.06 + r() * 0.05; add(x, y + hg / 2, z, 0.02, hg, 0.02, '#3f9434'); add(x, y + hg + 0.015, z, 0.07, 0.025, 0.035, '#fbf8ee'); add(x, y + hg + 0.015, z, 0.035, 0.025, 0.07, '#fbf8ee'); add(x, y + hg + 0.03, z, 0.025, 0.015, 0.025, '#ffd84a'); };
   const placed: [number, number, number, number, number][] = []; // prop kind, x, y, z, rotation
-  const tuft = (x: number, y: number, z: number, r: () => number) => { const cols = ['#3c8a32', '#4ea33c', '#63c24d', '#7fd060']; for (let k = 0; k < 4; k++) { const hg = 0.1 + r() * 0.12; add(x + (k - 1) * 0.035, y + hg / 2, z + (r() - 0.5) * 0.04, 0.035, hg, 0.035, cols[k]); } };
+  const tuft = (x: number, y: number, z: number, r: () => number) => { const cols = ['#4a9a3a', '#5cb048', '#74c858', '#94dc6c']; const n = 4 + Math.floor(r() * 3); for (let k = 0; k < n; k++) { const hg = 0.07 + r() * 0.13, a = r() * 6.28, d = r() * 0.07; add(x + Math.cos(a) * d, y + hg / 2, z + Math.sin(a) * d, 0.028, hg, 0.028, cols[Math.floor(r() * 4)]); } };
+  /* Grass and sand spill over their neighbours in uneven tongues, so the ground stops reading as a
+     board of squares. Only between tiles of the same height, always the softer ground over the harder. */
+  const RANK: Record<string, number> = { grass: 3, sand: 1, path: 0, dirt: 0 };
+  const EDGE: Record<string, string[]> = { grass: ['#5fbf48', '#57b442', '#69ca50'], sand: ['#e8cf94', '#e2c88a', '#efd8a4'] };
+  const spill = (t: Tile, r: () => number) => {
+    const mine = RANK[TILE_DEFS[t.type].side]; if (mine === undefined || t.building) return;
+    for (const [a, b] of DIRS) {
+      const n = tileAt(t.i + a, t.j + b); if (!n || n.h !== t.h || n.type === 'puente' || n.building) continue;
+      const side = TILE_DEFS[n.type].side; if (!(RANK[side] > mine)) continue;
+      let p = -0.5;
+      while (p < 0.5) {
+        const w = Math.min(0.5 - p, 0.0625 * (1 + Math.floor(r() * 3))), d = 0.0625 * (1 + Math.floor(r() * 3.6)), c = p + w / 2;
+        const pal = n.type === 'musgo' ? ['#468f3e', '#3f8a3a', '#52a046'] : EDGE[side];
+        flat.push([t.wx + a * (0.5 - d / 2) + (a ? 0 : c), topY(t) + 0.006 + r() * 0.012, t.wz + b * (0.5 - d / 2) + (b ? 0 : c), a ? d : w, 0.02, b ? d : w, pick(r, pal)]);
+        p += w;
+      }
+    }
+  };
+  for (const t of landTiles()) { spill(t, rng(Math.floor(hash(oi(t) * 11, oj(t) * 29, 5) * 1e9))); }
   for (const t of landTiles()) {
+    list = ['tierra', 'piedras', 'arena', 'losa', 'sendero'].includes(t.type) ? hard : soft;
     if (t.building || t.rock || t.ancient || t.mound || t.solid) continue;
     const r = rng(Math.floor(hash(oi(t) * 31, oj(t) * 17, t.variant + t.type.length) * 1e9));
     // a bush on thick grass and at forest edges, a mossy rock now and then (never where something stands)
@@ -268,10 +294,10 @@ export function rebuildDeco() {
     else if (free && t.type === 'piedras' && pr < 0.25) placed.push([3, t.wx + (r() - 0.5) * 0.3, topY(t), t.wz + (r() - 0.5) * 0.3, Math.floor(r() * 4)]);
     const y = topY(t), spot = (): [number, number] => [t.wx + (r() - 0.5) * 0.8, t.wz + (r() - 0.5) * 0.8];
     switch (t.type) {
-      case 'pasto': if (r() < 0.55) { const [x, z] = spot(); tuft(x, y, z, r); } if (r() < 0.22) { const [x, z] = spot(); daisy(x, y, z, r); } break;
+      case 'pasto': for (let k = 0; k < 2; k++) if (r() < 0.6) { const [x, z] = spot(); tuft(x, y, z, r); } if (r() < 0.22) { const [x, z] = spot(); daisy(x, y, z, r); } break;
       case 'matas': for (let k = 0; k < 3 + Math.floor(r() * 3); k++) { const [x, z] = spot(); tuft(x, y, z, r); } break;
       case 'flores': for (let k = 0; k < 3; k++) { const [x, z] = spot(); const hg = 0.1 + r() * 0.07; add(x, y + hg / 2, z, 0.025, hg, 0.025, '#3f9434'); add(x, y + hg + 0.03, z, 0.07, 0.05, 0.07, pick(r, ['#fff6e0', '#ff9ec4', '#8ab8ff', '#ffd84a'])); add(x, y + hg + 0.06, z, 0.03, 0.02, 0.03, '#ffd84a'); } break;
-      case 'trebol': for (let k = 0; k < 2; k++) { const [x, z] = spot(); add(x, y + 0.02, z, 0.12, 0.04, 0.12, '#8ad96b'); } break;
+      case 'trebol': for (let k = 0; k < 3; k++) { const [x, z] = spot(); add(x, y + 0.02, z, 0.12, 0.04, 0.12, '#8ad96b'); } break;
       case 'musgo': for (let k = 0; k < 3; k++) { const [x, z] = spot(); add(x, y + 0.025, z, 0.14 + r() * 0.1, 0.05, 0.12 + r() * 0.1, pick(r, ['#3f8a3a', '#52a046', '#2f6a2c'])); } if (r() < 0.4) { const [x, z] = spot(); add(x, y + 0.04, z, 0.03, 0.08, 0.03, '#f0e6d0'); add(x, y + 0.09, z, 0.08, 0.03, 0.08, pick(r, ['#d9463c', '#e8a040'])); } break;
       case 'tierra': if (r() < 0.4) { const [x, z] = spot(); const s = 0.08 + r() * 0.06; add(x, y + s / 2, z, s, s * 0.7, s * 1.1, '#8a847a'); } break;
       case 'piedras': for (let k = 0; k < 2 + Math.floor(r() * 2); k++) { const [x, z] = spot(); const s = 0.1 + r() * 0.12; add(x, y + s * 0.35, z, s * 1.2, s * 0.7, s, pick(r, ['#9a948a', '#8a847a', '#aaa498'])); } break;
@@ -281,11 +307,14 @@ export function rebuildDeco() {
       case 'sendero': if (r() < 0.6) { const [x, z] = spot(); add(x, y + 0.015, z, 0.09, 0.03, 0.07, '#d8d2c6'); } break;
     }
   }
-  deco = new THREE.InstancedMesh(decoGeo, decoMat, Math.max(1, list.length));
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color();
-  list.forEach((d, k) => { e.set(0, hash(k, 3) * Math.PI, 0); q.setFromEuler(e); m.compose(new THREE.Vector3(d[0], d[1], d[2]), q, new THREE.Vector3(d[3], d[4], d[5])); deco!.setMatrixAt(k, m); deco!.setColorAt(k, c.set(d[6])); });
-  deco.count = list.length; deco.castShadow = false; deco.receiveShadow = true; // tufts are too small for their shadows to show, and cost a lot in the shadow pass
-  worldGroup.add(deco);
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), c = new THREE.Color(), one = new THREE.Vector3(), at = new THREE.Vector3();
+  for (const [bits, mat, turn] of [[soft, grassMat, true], [hard, decoMat, true], [flat, decoMat, false]] as const) {
+    if (!bits.length) continue;
+    const im = new THREE.InstancedMesh(decoGeo, mat, bits.length);
+    bits.forEach((d, k) => { q.setFromEuler(e.set(0, turn ? hash(k, 3) * Math.PI : 0, 0)); im.setMatrixAt(k, m.compose(at.set(d[0], d[1], d[2]), q, one.set(d[3], d[4], d[5]))); im.setColorAt(k, c.set(d[6])); });
+    im.castShadow = false; im.receiveShadow = true;   // too small for their shadows to show, and they cost a lot in the shadow pass
+    worldGroup.add(im); decos.push(im);
+  }
   for (const m of props) { worldGroup.remove(m); m.dispose(); }
   props = PROP_GEOS.map((g, k) => {
     const list = placed.filter(p => p[0] === k);

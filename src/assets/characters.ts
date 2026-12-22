@@ -120,11 +120,11 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
       if (!face && headCrack(nx, ny, nz, 0.016)) { cbox(G, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); }
       const q = rr(); return q < 0.14 ? shade(q < 0.07 ? '#4a3028' : '#6e4a3c', 1 + (rr() - 0.5) * 0.15) : undefined;
     } : null;
-  vsphere(H, 0, 0, 0, 0.27, 0.25, 0.26, clay(base, headExtra), r); head.add(part(H));
+  vsphere(H, 0, 0, 0, 0.27, 0.25, 0.26, clay(base, headExtra), r);
   // face
   const eyes: THREE.Group[] = [], F: THREE.BufferGeometry[] = [];
   for (const s of [1, -1]) {
-    const e = new THREE.Group(); e.position.set(0.09 * s, 0.02, 0.235); head.add(e); const E: THREE.BufferGeometry[] = [];
+    const e = new THREE.Group(); e.position.set(0.09 * s, 0.02, 0.252); head.add(e); const E: THREE.BufferGeometry[] = [];
     if (id === 'brasa') { cbox(E, 0, 0, 0, 0.095, 0.1, 0.03, '#2a1410'); e.add(part(E)); const gl: THREE.BufferGeometry[] = []; cbox(gl, 0, 0, 0.008, 0.07, 0.08, 0.03, '#fff'); e.add(part(gl, eyeMat)); }
     else if (id === 'musgo') { cbox(E, 0, -0.01, 0, 0.075, 0.07, 0.03, INK); cbox(E, -0.018 * s, 0, 0.012, 0.026, 0.026, 0.02, '#fff'); cbox(E, 0, 0.03, 0.004, 0.085, 0.035, 0.036, shade(base, 0.9)); e.add(part(E)); }
     else { cbox(E, 0, 0, 0, 0.075, 0.09, 0.03, INK); cbox(E, -0.02 * s, 0.025, 0.012, 0.028, 0.028, 0.02, '#fff'); e.add(part(E)); }
@@ -134,7 +134,6 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
   if (id === 'brasa') { cbox(F, 0, -0.095, 0.25, 0.06, 0.025, 0.02, '#1a0c08'); cbox(F, -0.04, -0.08, 0.248, 0.025, 0.025, 0.02, '#1a0c08'); cbox(F, 0.04, -0.08, 0.248, 0.025, 0.025, 0.02, '#1a0c08'); }
   if (id === 'marea') { cbox(F, 0, -0.085, 0.25, 0.07, 0.025, 0.02, INK); cbox(F, -0.035, -0.072, 0.247, 0.02, 0.02, 0.02, INK); cbox(F, 0.035, -0.072, 0.247, 0.02, 0.02, 0.02, INK); for (const s of [1, -1]) cbox(F, 0.165 * s, -0.045, 0.19, 0.05, 0.03, 0.03, '#9ac8f0'); }
   if (id === 'musgo') { cbox(F, 0, -0.09, 0.25, 0.05, 0.025, 0.02, INK); for (const s of [1, -1]) cbox(F, 0.165 * s, -0.05, 0.19, 0.05, 0.03, 0.03, '#a8b86a'); }
-  head.add(part(F));
   // accessories
   const X: THREE.BufferGeometry[] = [];
   if (id === 'arci') {
@@ -167,7 +166,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
     // a scarf in the colour of foam
     cbox(X, 0, -0.24, 0.02, 0.36, 0.05, 0.3, '#e8f6ff'); cbox(X, 0.1, -0.31, 0.16, 0.06, 0.12, 0.03, '#e8f6ff');
   }
-  if (X.length) head.add(part(X));
+  head.add(part([...H, ...F, ...X]));   // the skull, the face and the hat move together: one mesh
   if (G.length) head.add(part(G, glowMat));
   // tools, shown one at a time while working
   const tools = {} as Record<ToolKey, THREE.Group>;
@@ -182,6 +181,8 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; ring.visible = false; root.add(ring);
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false }));
   shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.012; root.add(shadow);
+  // eyes and tools fall inside the shadow the body already casts
+  for (const o of [...eyes, ...arms.flatMap(a => a.children.slice(1))]) o.traverse(q => { q.castShadow = false; });
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.userData.char = id; });
   return { id, def: d, root, body, head, hips, arms, eyes, tools, glowMat, ring, flame };
 }

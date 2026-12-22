@@ -58,26 +58,36 @@ for (const d of DEEP) {
 
 /* ---------- the wall of waves ---------- */
 const surge = new THREE.Group(); scene.add(surge);
-const crests: { g: THREE.Group; ph: number; y0: number; lane: boolean }[] = [];
+/* Every block of every wave is one instance of the same box: the whole wall is one draw call (it was over 200). */
+interface Bit { k: number; m: THREE.Matrix4 }
+const crests: { g: THREE.Object3D; ph: number; y0: number; lane: boolean; bits: Bit[] }[] = [];
+let wall: THREE.InstancedMesh;
 {
-  const body = [new THREE.MeshLambertMaterial({ color: '#1f6fa8' }), new THREE.MeshLambertMaterial({ color: '#2a80b8' }), new THREE.MeshLambertMaterial({ color: '#3890c4' })];
-  const foam = new THREE.MeshLambertMaterial({ color: '#f4fbff' }), spray = new THREE.MeshLambertMaterial({ color: '#d8f0fa' });
+  const cols: string[] = [], body = ['#3f9fd2', '#55b2de', '#74c6e8'];
   for (let row = 0; row < 3; row++) {
     const r = SURGE.r + 0.6 + row * 1.4, n = 16 + row * 4;
     for (let k = 0; k < n; k++) {
       const a = SURGE.angle - SURGE.half + (k + 0.5 + (row % 2) * 0.5) / n * SURGE.half * 2 + (Math.random() - 0.5) * 0.03;
       const w = 1.3 + Math.random() * 0.7, h = 0.3 + Math.random() * 0.25 + row * 0.14;
-      const g = new THREE.Group();
-      // a wave: a blue body leaning towards the island, a curl of foam on top and a bit of spray
-      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.55), body[row]); b.position.y = h / 2; g.add(b);
-      const f = new THREE.Mesh(new THREE.BoxGeometry(w * 0.9, 0.1, 0.14), foam); f.position.set(0, h + 0.03, 0.22); g.add(f);
-      const c = new THREE.Mesh(new THREE.BoxGeometry(w * 0.6, 0.08, 0.1), foam); c.position.set((Math.random() - 0.5) * 0.3, h - 0.08, 0.33); g.add(c);
-      if (Math.random() < 0.6) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), spray); sp.position.set((Math.random() - 0.5) * w * 0.6, h + 0.25, 0.1); g.add(sp); }
+      const g = new THREE.Object3D(), bits: Bit[] = [];
+      const bit = (sx: number, sy: number, sz: number, x: number, y: number, z: number, c: string) => { bits.push({ k: cols.length, m: new THREE.Matrix4().makeScale(sx, sy, sz).setPosition(x, y, z) }); cols.push(c); };
+      // a wave: a blue body in two steps leaning towards the island, a curl of foam on top and a bit of spray
+      bit(w, h, 0.55, 0, h / 2, 0, body[row]); bit(w * 1.15, h * 0.5, 0.95, 0, h / 4, -0.05, body[Math.max(0, row - 1)]);
+      bit(w * 0.9, 0.1, 0.14, 0, h + 0.03, 0.22, '#f4fbff');
+      bit(w * 0.6, 0.08, 0.1, (Math.random() - 0.5) * 0.3, h - 0.08, 0.33, '#f4fbff');
+      if (Math.random() < 0.6) bit(0.16, 0.16, 0.16, (Math.random() - 0.5) * w * 0.6, h + 0.25, 0.1, '#d8f0fa');
       g.position.set(Math.cos(a) * r, WATER_Y - 0.12, Math.sin(a) * r);
       g.rotation.y = -a - Math.PI / 2;   // the curl faces the island
-      surge.add(g); crests.push({ g, ph: Math.random() * 6.28 + row, y0: g.position.y, lane: Math.abs(angDiff(a, SURGE.angle)) < LANE.half + 0.05 });
+      crests.push({ g, ph: Math.random() * 6.28 + row, y0: g.position.y, lane: Math.abs(angDiff(a, SURGE.angle)) < LANE.half + 0.05, bits });
     }
   }
+  wall = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: '#ffffff' }), cols.length);
+  const c = new THREE.Color(); cols.forEach((h, k) => wall.setColorAt(k, c.set(h)));
+  surge.add(wall);
+  // measured by hand, because its blocks move: the sector of sea it fills
+  wall.boundingSphere = new THREE.Sphere(new THREE.Vector3(Math.cos(SURGE.angle) * (SURGE.r + 1), 0, Math.sin(SURGE.angle) * (SURGE.r + 1)), 20);
+}
+{
   // darker, rough water beyond the wall
   const back = new THREE.Mesh(new THREE.RingGeometry(SURGE.r + 0.3, SEA_LIMIT + 14, 40, 1, -(SURGE.angle + SURGE.half), SURGE.half * 2), new THREE.MeshBasicMaterial({ color: '#0a2440', transparent: true, opacity: 0.35, depthWrite: false, side: THREE.DoubleSide }));
   back.rotation.x = -Math.PI / 2; back.position.y = WATER_Y + 0.004; back.renderOrder = 2;
@@ -102,6 +112,7 @@ const far = new THREE.Group(); scene.add(far);
   beam.visible = false; far.add(beam); (far as any).beam = beam;
 }
 
+const _wm = new THREE.Matrix4();
 let bub = 0;
 export function tickSea(dt: number, T: number) {
   deepMeshes.forEach((m, k) => { m.rotation.z += dt * (k % 2 ? 0.02 : -0.025); (m.material as THREE.MeshBasicMaterial).opacity = 0.68 + 0.05 * Math.sin(T * 0.6 + k); });
@@ -114,8 +125,11 @@ export function tickSea(dt: number, T: number) {
   for (const c of crests) {
     const w = Math.sin(T * 1.5 + c.ph), down = c.lane ? openK * 1.3 : openK * 0.25;
     c.g.position.y = c.y0 + w * 0.13 * (1 - bow * 0.8) - bow * 0.45 - down; c.g.rotation.x = 0.12 + 0.12 * Math.sin(T * 1.5 + c.ph + 0.9); c.g.scale.y = (1 + 0.18 * w) * (1 - bow * 0.5) * (c.lane ? 1 - openK * 0.8 : 1);
-    c.g.visible = !(c.lane && openK > 0.97);
+    if (c.lane && openK > 0.97) c.g.scale.y = 0;
+    c.g.updateMatrix();
+    for (const b of c.bits) wall.setMatrixAt(b.k, _wm.multiplyMatrices(c.g.matrix, b.m));
   }
+  wall.instanceMatrix.needsUpdate = true;
   const lamp = (far as any).lamp as THREE.Mesh, beam = (far as any).beam as THREE.Group, lit = !!S.flags.faroEncendido;
   const f = lit ? 1.4 + 0.2 * Math.sin(T * 4) : 0.6 + 0.4 * Math.max(0, Math.sin(T * 1.3));
   (lamp.material as THREE.MeshBasicMaterial).color.setRGB(3 * f, 2.4 * f, 1.1 * f);
