@@ -2,7 +2,7 @@
 
 Juego de progresión y descubrimiento inspirado en la serie GROW. Guías a figuras de arcilla que transforman una isla: talan, pican, construyen, funden metal y, poco a poco, despiertan sus secretos. Desde la isla se sale a pescar, a navegar en balsa y a explorar la cueva del volcán, con puzles al estilo de Pokémon de GBA, un combate por turnos y una habilidad distinta para cada figura.
 
-**Estado:** v0.23 · luz, viento y agua · 13 capítulos jugables (unas 5 horas). Se juega en el navegador: [0-zt.github.io/IslaArc](https://0-zt.github.io/IslaArc/) (cuando GitHub Pages está activado). Lo que viene está en `docs/vision.md`.
+**Estado:** v0.24 · figuras vivas · 13 capítulos jugables (unas 5 horas). Se juega en el navegador: [0-zt.github.io/IslaArc](https://0-zt.github.io/IslaArc/) (cuando GitHub Pages está activado). Lo que viene está en `docs/vision.md`.
 
 Hecho con [Three.js](https://threejs.org/) y TypeScript, pensado primero para celular.
 
@@ -39,6 +39,7 @@ docs/plan-figuras.md repaso y plan: que cada figura cuente y que valga la pena v
 docs/roadmap.md      lo hecho versión por versión
 docs/diseno-exploracion.md  exploración, inventos y combates por turnos
 docs/economia.md     plan de economía: topes, mejoras, cadenas por era y ritmo
+pruebas/             pruebas automáticas en un navegador sin ventana (vida propia, niveles y pelea)
 tools/               bot que juega solo para medir el ritmo, y su gráfico
 ```
 

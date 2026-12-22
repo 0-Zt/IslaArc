@@ -117,6 +117,16 @@ export function startGrowth(t: Tile, type: TreeType, stage = 0) {
   return g;
 }
 
+/** Care for the young trees around a point: they get `seconds` closer to their next step. Returns how many felt it. */
+export function tendGrowth(x: number, z: number, radius: number, seconds: number, show = false) {
+  let n = 0;
+  for (const g of growing.values()) {
+    if (g.stage >= 4 || g.at <= S.time || Math.hypot(g.tile.wx - x, g.tile.wz - z) > radius) continue;
+    g.at -= seconds; n++;
+    if (show) puff(g.tile.wx, topY(g.tile) + 0.5, g.tile.wz, '#8ecbf0', 5, 0.4, 0.9, topY(g.tile));
+  }
+  return n;
+}
 /** Progress (0..1) of the whole growth from seed to a big tree. */
 export function growthProgress(g: Growth) {
   const left = Math.max(0, g.at - S.time) / stageSeconds(g.stage);

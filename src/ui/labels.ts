@@ -6,6 +6,7 @@ import { makesThings, jobInfo, jobSeconds } from '../game/production';
 import { crew, select, selected, blockedBy, type Crew } from '../game/crew';
 import { sites, expandMode, hitsFor } from '../game/expansion';
 import { marks } from '../game/marks';
+import { worksAlone } from '../game/growth';
 import { S, DATA, afford } from '../game/state';
 import { ICON } from './hud';
 import { openSheet, sheetOpen } from './sheets';
@@ -109,7 +110,17 @@ export function tickLabels() {
       show(c, at.clone(), `<img class="pix" src="${(ICON as any)[full]}" alt=""><b>Lleno</b>`, 'wait', `No cabe más ${DATA.RESOURCES[full].name.toLowerCase()}`, () => { if (alm && !sheetOpen()) openSheet('almacen' as any, alm); else emit('toast', alm ? 'Gasta materiales o mejora el almacén' : 'Construye el almacén para guardar más'); });
       idleSince.delete(c); continue;
     }
-    const idle = !c.job && !c.path.length && selected !== c.id;
+    if (c.say && camera.zoom > 0.6) {
+      const at = _v.copy(c.root.position); at.y += 1.15 + (c.anim === 'sleep' ? -0.5 : 0);
+      show(c, at.clone(), `<span>${c.say.text}</span>`, 'say', `${c.def.name}: ${c.say.text}`, () => select(c.id));
+      idleSince.delete(c); continue;
+    }
+    if (c.life?.act === 'dormir' && !c.life.going) {
+      const at = _v.copy(c.root.position); at.y += 0.65;
+      show(c, at.clone(), '<b class="zz">z<small>z</small>z</b>', 'idle', `${c.def.name} duerme`, () => select(c.id)); continue;
+    }
+    // "nothing to do" is only shown for a figure told not to look for work
+    const idle = !c.job && !c.path.length && selected !== c.id && !c.life && !worksAlone(c.id);
     if (!idle) { idleSince.delete(c); continue; }
     if (!idleSince.has(c)) idleSince.set(c, now);
     if (now - idleSince.get(c)! < 5000) continue;

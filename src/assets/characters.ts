@@ -76,7 +76,61 @@ function crackPaths(seed: number, n: number, steps: number) {
   return (nx: number, ny: number, nz: number, thr: number) => { const v = new THREE.Vector3(nx, ny, nz).normalize(); return pts.some(p => p.distanceToSquared(v) < thr); };
 }
 
-export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
+/* What each level adds to the body. `T` goes with the torso, `X` with the head (0,0,0 = its centre),
+   `A` with each arm (0,0,0 = the shoulder), `L*` are the same places but glowing. */
+interface Extras { T: THREE.BufferGeometry[]; X: THREE.BufferGeometry[]; A: THREE.BufferGeometry[][]; LX: THREE.BufferGeometry[]; LA: THREE.BufferGeometry[][] }
+function levelDetails(id: CharId, lv: number, e: Extras, r: Rng) {
+  const { T, X, A, LX, LA } = e, q = QC;
+  /** A band that hugs the torso at height y, only where `keep` says so. */
+  const wrap = (y: number, grow: number, h: number, hex: string, keep: (x: number, z: number, a: number) => boolean = () => true) => {
+    const k = Math.sqrt(Math.max(0.05, 1 - ((y - 0.36) / 0.2) ** 2)), rx = 0.19 * k + grow, rz = 0.165 * k + grow, n = Math.ceil(Math.PI * 2 * rx / q * 1.15);
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, x = Math.cos(a) * rx, z = Math.sin(a) * rz; if (keep(x, z, a)) cbox(T, x, y, z, q * 1.15, h, q * 1.15, shade(hex, 1 + (r() - 0.5) * 0.14)); }
+  };
+  const flower = (x: number, y: number, z: number, hex: string, s = 1) => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) cbox(X, x + dx * 0.034 * s, y + dy * 0.034 * s, z, 0.036 * s, 0.036 * s, 0.026, shade(hex, 1 + (r() - 0.5) * 0.1));
+    cbox(X, x, y, z + 0.006, 0.034 * s, 0.034 * s, 0.034, '#ffd24a');
+  };
+  if (id === 'arci') {
+    if (lv >= 2) { wrap(0.5, 0.035, 0.045, '#d9463c'); wrap(0.475, 0.03, 0.03, '#b8362e'); for (let k = 0; k < 4; k++) cbox(T, 0, 0.45 - k * 0.032, 0.185 + k * 0.004, 0.2 - k * 0.055, 0.034, 0.03, k % 2 ? '#c93e34' : '#e0503f'); cbox(T, -0.035, 0.42, 0.205, 0.02, 0.02, 0.012, '#fff0d8'); cbox(T, 0.04, 0.42, 0.205, 0.02, 0.02, 0.012, '#fff0d8'); }
+    if (lv >= 3) {
+      for (let y = 0.2; y < 0.44; y += q) wrap(y, 0.018, q * 1.1, y > 0.41 ? '#e8d8b8' : '#f0e4c8', (x, z) => z > 0.03 && Math.abs(x) < (y > 0.34 ? 0.1 : 0.17));
+      wrap(0.265, 0.034, 0.045, '#7a4a26'); cbox(T, 0, 0.265, 0.205, 0.05, 0.05, 0.02, '#f0c04a');
+      cbox(T, -0.2, 0.235, 0.05, 0.05, 0.1, 0.09, '#8a5a2e'); cbox(T, -0.215, 0.31, 0.03, 0.025, 0.09, 0.025, '#c9a06a'); cbox(T, -0.215, 0.355, 0.03, 0.06, 0.035, 0.035, '#a8b0ba'); cbox(T, -0.2, 0.3, 0.075, 0.02, 0.08, 0.02, '#e0c040');
+    }
+    if (lv >= 4) for (const [x, y, hex] of [[-0.05, 0.5, '#f4ecd8'], [0.03, 0.54, '#cfe2f4']] as [number, number, string][]) { for (let k = 0; k < 7; k++) cbox(T, x + (k - 3) * 0.035, y - 0.1 + (k - 3) * 0.045, -0.215, 0.062, 0.062, 0.062, k === 0 || k === 6 ? '#b89868' : k === 3 ? '#d9463c' : hex); }
+    if (lv >= 5) for (const s of [0, 1]) { const o = s ? -1 : 1; cbox(A[s], 0.012 * o, 0.012, 0, 0.15, 0.06, 0.16, '#a84a2c'); cbox(A[s], 0.02 * o, 0.05, 0, 0.12, 0.035, 0.13, '#c8603a'); cbox(A[s], 0.055 * o, -0.035, 0, 0.055, 0.06, 0.15, '#8e3c24'); cbox(A[s], 0.03 * o, 0.072, 0, 0.05, 0.02, 0.05, '#f0c04a'); }
+  }
+  if (id === 'musgo') {
+    if (lv === 2 || lv === 4 || lv === 5 || lv === 3) flower(0.1, 0.165, 0.225, '#fff4f8', 1.15);
+    if (lv >= 3) { const cols = ['#f08ab0', '#fff4f8', '#b88ae8', '#ffb050']; for (let k = 0; k < 11; k++) { const a = k / 11 * Math.PI * 2 + 0.25, x = Math.cos(a) * 0.235, z = Math.sin(a) * 0.23; if (z > 0.17 && x > 0) continue; const c = cols[k % 4]; cbox(X, x, 0.15, z, 0.07, 0.06, 0.07, c); cbox(X, x * 1.12, 0.155, z * 1.12, 0.034, 0.034, 0.034, '#ffd24a'); cbox(X, x * 0.97, 0.115, z * 0.97, 0.06, 0.03, 0.05, '#4e8a34'); } }
+    if (lv >= 4) for (let row = 0; row < 5; row++) wrap(0.47 - row * 0.065, 0.045 + row * 0.014, 0.07, ['#6fae4a', '#5f9a3e', '#7cba52', '#558a38', '#6fae4a'][row], (_x, z, a) => z < 0.05 && (row < 4 || Math.floor(a * 7) % 2 === 0));
+    if (lv >= 5) {
+      for (let k = 0; k < 5; k++) cbox(X, k > 2 ? 0.012 : 0, 0.26 + k * 0.045, 0, 0.055 - k * 0.004, 0.05, 0.055 - k * 0.004, '#7a5030');
+      vsphere(X, 0.01, 0.57, 0, 0.2, 0.15, 0.19, (_x, y, _z, rr) => { const v = rr(); return v < 0.07 ? shade('#f08ab0', 1) : shade(y > 0.25 ? '#8ad05c' : y > -0.3 ? '#6cb648' : '#549638', 1 + (rr() - 0.5) * 0.16); }, r, 1 / 22);
+    }
+  }
+  if (id === 'brasa') {
+    if (lv >= 2) for (const s of [0, 1]) { cbox(A[s], 0, -0.145, 0, 0.115, 0.03, 0.115, '#2a1a18'); cbox(LA[s], 0, -0.165, 0, 0.118, 0.022, 0.118, '#fff'); }
+    if (lv >= 4) for (const s of [0, 1]) { const o = s ? -1 : 1; cbox(A[s], 0.015 * o, 0.015, 0, 0.13, 0.05, 0.14, '#241c2c'); for (const [z, h] of [[-0.04, 0.08], [0.035, 0.11]]) { cbox(A[s], 0.03 * o, 0.05 + h / 4, z, 0.055, h * 0.6, 0.05, '#32283e'); cbox(A[s], 0.045 * o, 0.05 + h * 0.75, z, 0.03, h * 0.5, 0.03, '#6a5a88'); } }
+    if (lv >= 4) for (let k = 0; k < 3; k++) { cbox(T, 0, 0.5 - k * 0.09, -0.165 - (k === 1 ? 0.03 : 0.015), 0.06, 0.06, 0.07, '#32283e'); cbox(T, 0, 0.52 - k * 0.09, -0.215 - (k === 1 ? 0.03 : 0.015), 0.035, 0.035, 0.05, '#6a5a88'); }
+    if (lv >= 5) { vring(X, 0.17, 0.215, 0.205, 0.045, '#241c2c', r); for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2 + Math.PI / 8, x = Math.cos(a) * 0.215, z = Math.sin(a) * 0.205, h = k % 2 ? 0.07 : 0.11; cbox(LX, x, 0.2 + h / 2, z, 0.05, h, 0.05, '#fff'); cbox(LX, x, 0.215 + h, z, 0.028, 0.045, 0.028, '#fff'); } }
+  }
+  if (id === 'marea') {
+    if (lv >= 2) for (let k = 0; k < 9; k++) { const t = (k - 4) / 4; cbox(T, t * 0.13, 0.315 + t * t * 0.09, 0.19 - t * t * 0.05, k === 4 ? 0.05 : 0.036, k === 4 ? 0.05 : 0.036, 0.036, k === 4 ? '#ffb8d4' : '#fff6e4'); }
+    if (lv >= 3) for (let row = 0; row < 7; row++) wrap(0.49 - row * 0.05, 0.04 + row * 0.016, 0.055, row === 6 ? '#ffffff' : row % 2 ? '#d4ecff' : '#eef8ff', (_x, z, a) => z < 0.02 && (row < 6 || Math.floor(a * 6) % 2 === 0));
+    if (lv >= 4) {
+      for (const [dx, dy] of [[0, 0], [0, 1], [0.95, 0.31], [-0.95, 0.31], [0.6, -0.8], [-0.6, -0.8]]) { cbox(X, 0.17 + dx * 0.04, 0.16 + dy * 0.04, 0.19, 0.045, 0.045, 0.035, '#ff9a5a'); if (dx || dy) cbox(X, 0.17 + dx * 0.066, 0.16 + dy * 0.066, 0.188, 0.026, 0.026, 0.028, '#ffb880'); }
+      for (const [x, y, h] of [[-0.13, 0.27, 0.13], [-0.18, 0.25, 0.08], [-0.09, 0.28, 0.08]]) cbox(X, x, y, -0.05, 0.032, h, 0.032, '#f0607a'); cbox(X, -0.155, 0.27, -0.05, 0.08, 0.03, 0.03, '#f0607a'); cbox(X, -0.13, 0.345, -0.05, 0.04, 0.03, 0.04, '#ff9ab0');
+    }
+    if (lv >= 5) {
+      // a big spiral shell on the back, with its pink mouth to one side
+      for (const [y, z, s, hex] of [[0.33, -0.29, 0.22, '#f0dcc0'], [0.45, -0.29, 0.17, '#e8c8a0'], [0.54, -0.28, 0.12, '#f0dcc0'], [0.605, -0.27, 0.075, '#e0b888'], [0.65, -0.265, 0.04, '#d09868']] as [number, number, number, string][]) { cbox(T, 0, y, z, s, s * 0.52, s * 0.82, hex); cbox(T, 0, y, z, s * 0.82, s * 0.5, s, shade(hex, 0.96)); }
+      cbox(T, 0.09, 0.32, -0.27, 0.07, 0.11, 0.11, '#f8a8b8'); for (const x of [-0.12, 0.13]) cbox(T, x, 0.37, -0.25, 0.04, 0.045, 0.045, '#d09868');
+    }
+  }
+}
+
+export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure {
   const d = CHAR_DEFS[id], r = rng(id.length * 977 + 13), base = d.color, INK = '#1f140e';
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1, 0.25) });
   const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.55) });
@@ -94,7 +148,9 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
   const bodyCrack = crackPaths(71, 6, 10), headCrack = crackPaths(59, 8, 12);
   const torsoExtra: ColorFn | null = id === 'musgo' ? (_nx, ny, _nz, rr) => (ny > 0.45 && rr() < 0.55 ? shade('#5f8a3a', 1 + (rr() - 0.5) * 0.2) : undefined)
     : id === 'marea' ? (_nx, ny, _nz, rr) => { const w = Math.sin(ny * 22 + rr() * 0.6); return w > 0.82 ? shade('#d8f0ff', 1 + (rr() - 0.5) * 0.1) : rr() < 0.1 ? shade('#3a6ea8', 1) : undefined; }
-    : id === 'brasa' ? (nx, ny, nz, rr, wx, wy, wz) => { if (bodyCrack(nx, ny, nz, 0.02)) { cbox(TG, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); } return rr() < 0.12 ? shade('#4a3028', 1 + (rr() - 0.5) * 0.2) : undefined; } : null;
+    : id === 'brasa' ? (nx, ny, nz, rr, wx, wy, wz) => { if (bodyCrack(nx, ny, nz, level >= 3 ? 0.05 : 0.02)) { cbox(TG, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); } return rr() < 0.12 ? shade('#4a3028', 1 + (rr() - 0.5) * 0.2) : undefined; } : null;
+  const ex: Extras = { T, X: [], A: [[], []], LX: [], LA: [[], []] };
+  if (level > 1) levelDetails(id, level, ex, rng(level * 31 + 7));
   vsphere(T, 0, 0.36, 0, 0.19, 0.2, 0.16, clay(base, torsoExtra), r);
   vsphere(T, 0, 0.29, 0.03, 0.16, 0.12, 0.14, clay(base), r);
   if (id === 'arci') {
@@ -108,7 +164,9 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
   for (const s of [1, -1]) {
     const sh = new THREE.Group(); sh.position.set(0.2 * s, 0.47, 0); body.add(sh); const A: THREE.BufferGeometry[] = [];
     cbox(A, 0, -0.09, 0, 0.085, 0.18, 0.085, shade(base, 0.95)); cbox(A, 0, -0.2, 0, 0.1, 0.09, 0.1, shade(base, 0.9)); cbox(A, 0, -0.235, 0.03, 0.07, 0.04, 0.06, shade(base, 0.85));
-    sh.add(part(A)); arms.push(sh);
+    const k = s > 0 ? 0 : 1;
+    sh.add(part([...A, ...ex.A[k]])); arms.push(sh);
+    if (ex.LA[k].length) sh.add(part(ex.LA[k], glowMat));
   }
   // head
   const head = new THREE.Group(); head.position.set(0, 0.66, 0); body.add(head);
@@ -117,7 +175,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
     : id === 'musgo' ? (_nx, ny, _nz, rr) => { const edge = ny + (rr() - 0.5) * 0.22; return edge > 0.3 ? shade(rr() < 0.2 ? '#79a84a' : '#5f8a3a', 1 + (rr() - 0.5) * 0.18) : undefined; }
     : id === 'brasa' ? (nx, ny, nz, rr, wx, wy, wz) => {
       const face = nz > 0.55 && Math.abs(nx) < 0.6 && ny > -0.55 && ny < 0.45;
-      if (!face && headCrack(nx, ny, nz, 0.016)) { cbox(G, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); }
+      if (!face && headCrack(nx, ny, nz, level >= 3 ? 0.04 : 0.016)) { cbox(G, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); }
       const q = rr(); return q < 0.14 ? shade(q < 0.07 ? '#4a3028' : '#6e4a3c', 1 + (rr() - 0.5) * 0.15) : undefined;
     } : null;
   vsphere(H, 0, 0, 0, 0.27, 0.25, 0.26, clay(base, headExtra), r);
@@ -155,7 +213,9 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
     head.add(flame);
   }
   if (id === 'musgo') {
+    if (level < 5) {   // the sprout; at level 5 it has become a little tree
     cbox(X, 0, 0.3, 0, 0.03, 0.1, 0.03, '#4f7a34'); cbox(X, 0.07, 0.36, 0, 0.1, 0.03, 0.05, '#8ccf5a'); cbox(X, -0.07, 0.36, 0, 0.1, 0.03, 0.05, '#8ccf5a'); cbox(X, 0, 0.39, 0, 0.03, 0.03, 0.03, '#a8e070');
+    }
     cbox(X, -0.21, 0.13, 0.08, 0.04, 0.07, 0.04, '#f0e6d0'); cbox(X, -0.21, 0.185, 0.08, 0.1, 0.045, 0.1, '#d9463c'); cbox(X, -0.23, 0.21, 0.1, 0.025, 0.02, 0.025, '#fff'); cbox(X, -0.19, 0.205, 0.05, 0.02, 0.02, 0.02, '#fff');
     cbox(X, 0.2, 0.17, -0.04, 0.03, 0.05, 0.03, '#f0e6d0'); cbox(X, 0.2, 0.205, -0.04, 0.07, 0.035, 0.07, '#e8a040'); cbox(X, 0.21, 0.225, -0.03, 0.02, 0.02, 0.02, '#fff');
   }
@@ -166,8 +226,9 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
     // a scarf in the colour of foam
     cbox(X, 0, -0.24, 0.02, 0.36, 0.05, 0.3, '#e8f6ff'); cbox(X, 0.1, -0.31, 0.16, 0.06, 0.12, 0.03, '#e8f6ff');
   }
-  head.add(part([...H, ...F, ...X]));   // the skull, the face and the hat move together: one mesh
+  head.add(part([...H, ...F, ...X, ...ex.X]));   // the skull, the face and the hat move together: one mesh
   if (G.length) head.add(part(G, glowMat));
+  if (ex.LX.length) { const m = part(ex.LX, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 1, 0.18) })); m.castShadow = false; head.add(m); }
   // tools, shown one at a time while working
   const tools = {} as Record<ToolKey, THREE.Group>;
   for (const k of Object.keys(TOOL_PARTS) as ToolKey[]) {
@@ -184,5 +245,6 @@ export function buildFigure(id: CharId, blob: THREE.Texture): Figure {
   // eyes and tools fall inside the shadow the body already casts
   for (const o of [...eyes, ...arms.flatMap(a => a.children.slice(1))]) o.traverse(q => { q.castShadow = false; });
   root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.userData.char = id; });
+  root.scale.setScalar(1 + 0.022 * (level - 1));   // a hair taller each time
   return { id, def: d, root, body, head, hips, arms, eyes, tools, glowMat, ring, flame };
 }

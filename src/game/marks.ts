@@ -1,3 +1,4 @@
+import { hasPerk } from './growth';
 import * as THREE from 'three';
 import { emit } from '../core/events';
 import { worldGroup, topY, tileAt, GRASS, type Tile } from '../world/island';
@@ -50,8 +51,13 @@ export function removeMark(m: Mark, refund = false) {
 }
 
 /** A figure finished the work on a mark. */
-export function completeMark(m: Mark, by?: string) {
+export function completeMark(m: Mark, by?: string, alone = true) {
   const t = m.tile;
+  // at level 3 Musgo sows three at a time: the two nearest marks go with this one
+  if (alone && by === 'musgo' && m.kind === 'plant' && hasPerk('musgo', 3)) {
+    const d = (q: Mark) => Math.abs(q.tile.i - t.i) + Math.abs(q.tile.j - t.j);
+    for (const q of marks.filter(q => q !== m && q.kind === 'plant' && d(q) <= 4).sort((a, b) => d(a) - d(b)).slice(0, 2)) completeMark(q, by, false);
+  }
   removeMark(m);
   // Musgo's green thumb: his seedlings start a stage ahead
   if (m.kind === 'plant') { startGrowth(t, m.type || 'roble', by === 'musgo' ? (S.flags.semilla ? 2 : 1) : 0); emit('planted'); emit('forestChanged'); }

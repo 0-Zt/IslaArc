@@ -297,6 +297,16 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Rendimiento:** el suelo, las grandes olas y cada edificio se dibujan de una vez: de unas 440 órdenes de dibujo a unas 256 con la isla construida.
 - Código nuevo en `src/render/shading.ts`.
 
+## Figuras vivas (v0.24)
+
+- **Crecen:** cada figura gana experiencia con lo que hace (el doble en su oficio, la mitad si lo eligió sola) y tiene 5 niveles. Cada nivel da +4 de vida, +6 % de fuerza en combate, +5 % de velocidad al trabajar y un detalle nuevo en el cuerpo.
+- **Habilidades de nivel 3 y 5:** Arci rinde por dos con pico y pala, y luego levanta edificios al doble. Musgo siembra de a tres, y luego los retoños cerca de él crecen al doble. Brasa funde parte del mineral que se pica cerca, y luego mantiene avivado el horno desde cualquier parte. Marea atrae más sombras al anzuelo, y luego riega los retoños cada 45 s.
+- **Vida propia:** una figura libre puntúa lo que podría hacer (qué falta en la isla, la hora, su cansancio, sus gustos y un poco de azar) y elige. Trabaja, cuida retoños, conversa, se sienta, mira el mar o duerme junto a la casa. No usa internet.
+- **Reglas:** las órdenes del jugador siempre mandan. Solas no gastan materiales, no abren botellas y solo talan en zonas de bosque. Buscan trabajo recién cuando hay una casa. Juntar por su cuenta va al 60 % de velocidad.
+- **Control:** Diario → Equipo muestra nivel, próxima habilidad y el interruptor «Trabajar por su cuenta».
+- **Partidas anteriores:** el equipo parte con 45 de experiencia por capítulo terminado.
+- Código: `src/game/growth.ts` y `src/game/life.ts`; números en `src/data/growth.json`, frases en `src/data/lines.json`. Pruebas automáticas en `pruebas/`.
+
 ## Pendiente
 
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.

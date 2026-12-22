@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { emit } from '../core/events';
+import { hasPerk } from './growth';
 import { scene, glowMul } from '../render/renderer';
 import { worldGroup, tileAt, topY, rebuildDeco, blocked, N, type Tile } from '../world/island';
 import { removeTree } from '../world/trees';
@@ -182,8 +183,10 @@ function finishJob(b: Building, job: string) {
 }
 
 export function tickBuildings(dt: number) {
+  const brasaFar = hasPerk('brasa', 5);
   for (const b of buildings) {
     if (!isDone(b)) continue;
+    if (b.type === 'horno' && brasaFar) b.stoked = true;   // Brasa at level 5 keeps the fire going from anywhere
     if ((b.type === 'farol' || b.type === 'muelle') && b.glow) {
       const f = lampK * (1 + 0.06 * Math.sin(performance.now() / 180 + b.i));
       (b.glow.material as THREE.MeshBasicMaterial).color.setRGB(0.4 + 2.6 * f, 0.3 + 1.5 * f, 0.12 + 0.4 * f);
@@ -226,7 +229,6 @@ export function tickBuildings(dt: number) {
       }
     }
     if (b.type === 'casa' && Math.random() < dt * 1.2) { const v = smokePoint(b); smoke(v.x, v.y, v.z, '#d8d4ce', 0.05, 1.8); }
-    b.stoked = false; // set again next frame while Brasa keeps fanning
   }
 }
 

@@ -9,6 +9,7 @@ import { INV } from '../game/production';
 import { ITEMS, sizeLabel } from '../game/fishing';
 import { XICON } from './hud';
 import { portrait } from './portraits';
+import { figProgress, lookOf, perkOf, worksAlone, setWorksAlone, MAX_LEVEL } from '../game/growth';
 
 /* The island's diary: the route by chapters, the notice board requests and the achievements. */
 
@@ -16,7 +17,7 @@ export type DiarioTab = 'ruta' | 'encargos' | 'logros' | 'equipo' | 'mar';
 let tab: DiarioTab = 'ruta';
 let viewCh: number | null = null, viewSt: number | null = null;   // chapter / stage being looked at (null: the current one)
 export function setTab(t: DiarioTab) { tab = t; viewCh = viewSt = null; }
-export const diarioSig = () => tab + viewCh + ':' + viewSt + JSON.stringify([S.goal, S.stars, S.board.list, S.ach, S.res, S.crew, S.lore, Math.floor(S.time / 5), S.fish]);
+export const diarioSig = () => tab + viewCh + ':' + viewSt + JSON.stringify([S.goal, S.stars, S.board.list, S.ach, S.res, S.crew, S.auto, S.crew.map(id => Math.round(figProgress(id).k * 50)), S.lore, Math.floor(S.time / 5), S.fish]);
 
 const check = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><path d="M2 6l3 3 5-6" stroke="#8ae070" stroke-width="2" fill="none"/></svg>';
 const lock = '<svg viewBox="0 0 12 12" width="14" height="14" aria-hidden="true"><rect x="2" y="5" width="8" height="6" rx="1" fill="#8a8478"/><path d="M4 5V3.5a2 2 0 0 1 4 0V5" stroke="#8a8478" stroke-width="1.5" fill="none"/></svg>';
@@ -130,15 +131,25 @@ const UPS: Record<string, { flag: string; text: string }> = {
   musgo: { flag: 'semilla', text: 'Semilla antigua: puentes de raíces sobre las grietas, y lo que planta nace dos pasos más crecido.' },
   brasa: { flag: 'corazon', text: 'Corazón de magma: su luz llega lejos en la oscuridad, y funde mineral el doble de seguido.' },
 };
+/** Level, what comes next, what it has learned, and the switch to work on its own. */
+function growCard(id: string) {
+  const p = figProgress(id), learned = [3, 5].filter(l => p.level >= l).map(l => perkOf(id, l));
+  const next = p.level + 1, soon = p.to ? `${lookOf(id, next)}${perkOf(id, next) ? `. ${perkOf(id, next)}` : ', más vida y manos más rápidas.'}` : '';
+  return `<div class="grow"><div class="growh"><b>Nivel ${p.level}</b><div class="dbar sm"><i style="width:${Math.round(p.k * 100)}%"></i></div><small>${p.to ? `${p.xp}/${p.to}` : 'máximo'}</small></div>`
+    + learned.map(t => `<div class="growp on">${STAR} ${t}</div>`).join('')
+    + (soon ? `<div class="growp"><b>Nivel ${next} de ${MAX_LEVEL}:</b> ${soon}</div>` : '')
+    + `<button class="swt${worksAlone(id) ? ' on' : ''}" data-auto="${id}" role="switch" aria-checked="${worksAlone(id)}"><span>Trabajar por su cuenta</span><i></i></button></div>`;
+}
 function equipo() {
-  let h = '<h3>Figuras</h3>';
+  let h = '<h3>Figuras</h3><p style="color:var(--muted)">Aprenden con lo que hacen; en su oficio aprenden el doble. Cuando están libres deciden solas, más lento que con tus órdenes, y siempre dejan todo si las llamas.</p>';
   for (const f of TEAM as { id: string; name: string; color: string; skill: string; desc: string; how: string; when?: () => boolean }[]) {
     if (f.when && !f.when()) continue;
     const has = f.id === 'golem' ? !!S.flags.golemCalmo : f.id === 'ayudante' ? !!S.flags.ayudanteListo : S.crew.includes(f.id);
     const up = has && UPS[f.id]?.flag && S.flags[UPS[f.id].flag] ? `<br><span style="color:var(--good)">${UPS[f.id].text}</span>` : '';
     const field = has && FIELD[f.id] ? `<br>En exploración: ${FIELD[f.id]}` : '';
+    const grows = has && ['arci', 'musgo', 'brasa', 'marea'].includes(f.id);
     const face = has && ['arci', 'musgo', 'brasa', 'marea'].includes(f.id) ? portrait(f.id as any) : '';
-    h += `<div class="row${has ? '' : ' dim'}"><div class="dmedal" style="background:${face ? `radial-gradient(circle at 50% 30%,#fff8ea,${f.color} 140%)` : f.color};color:#fff">${face ? `<img src="${face}" alt="">` : has ? f.name[0] : '?'}</div><div class="info"><b>${has ? f.name : '???'} · ${has ? f.skill : 'habilidad oculta'}</b><small>${has ? f.desc : f.how}${field}${up}</small></div></div>`;
+    h += `<div class="row${has ? '' : ' dim'}${grows ? ' growr' : ''}"><div class="dmedal" style="background:${face ? `radial-gradient(circle at 50% 30%,#fff8ea,${f.color} 140%)` : f.color};color:#fff">${face ? `<img src="${face}" alt="">` : has ? f.name[0] : '?'}</div><div class="info"><b>${has ? f.name : '???'} · ${has ? f.skill : 'habilidad oculta'}</b><small>${has ? f.desc : f.how}${field}${up}</small>${grows ? growCard(f.id) : ''}</div></div>`;
   }
   h += `<h3>Inventos (${Object.keys(S.inv).length}/${Object.values(INV).filter(d => !d.locked).length})</h3>`;
   const made = Object.keys(S.inv).filter(k => S.inv[k]);
@@ -194,6 +205,7 @@ export function diarioHTML() {
 
 /** Handles a tap inside the diary. Returns a message to show, if any. */
 export function diarioClick(b: HTMLElement): string | null | undefined {
+  if (b.dataset.auto) { setWorksAlone(b.dataset.auto, !worksAlone(b.dataset.auto)); return null; }
   if (b.dataset.tab) { tab = b.dataset.tab as DiarioTab; viewCh = viewSt = null; return null; }
   if (b.dataset.ch) { const k = Number(b.dataset.ch); viewCh = k === currentChapter() ? null : k; viewSt = null; return null; }
   if (b.dataset.st) { viewSt = Number(b.dataset.st); return null; }

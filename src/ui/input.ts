@@ -8,7 +8,7 @@ import { renderer, camera, scene, controls, flyTo } from '../render/renderer';
 import { tileProxies, topY, tileAt as tileAtIJ, type Tile } from '../world/island';
 import { pickTree } from '../world/trees';
 import { rocks } from '../world/rocks';
-import { crew, selected, select, order, tileOf, nextSite, assignIdleBuilder, bfs, type JobKind } from '../game/crew';
+import { isFree, halt, crew, selected, select, order, tileOf, nextSite, assignIdleBuilder, bfs, type JobKind } from '../game/crew';
 import { boatObject } from '../game/trader';
 import { buildings, place, movePlace, rotatePlace, cancelPlace, confirmPlace, isDone, buildingDef, footprint } from '../game/buildings';
 import { ancients, mound } from '../game/grove';
@@ -120,7 +120,7 @@ export function onTap(x: number, y: number) {
   if (h.kind === 'beach' && h.tile) {
     // the selected figure goes to pick it up, or else the nearest free one
     const sel = selected ? crew.find(q => q.id === selected) : null;
-    const who = sel || crew.filter(q => !q.job && !q.path.length).sort((a, b) => a.root.position.distanceTo(h.tile!.proxy!.position) - b.root.position.distanceTo(h.tile!.proxy!.position))[0];
+    const who = sel || crew.filter(isFree).sort((a, b) => a.root.position.distanceTo(h.tile!.proxy!.position) - b.root.position.distanceTo(h.tile!.proxy!.position))[0];
     if (!who) { toast('Toca una figura y luego lo que trajo el mar'); return; }
     const r = order(who, h.tile, 'recoger'); if (r !== true) toast(r); else { select(null); toast(`${who.def.name} va a recogerlo`); }
     return;
@@ -155,9 +155,10 @@ export function onTap(x: number, y: number) {
     : h.kind === 'stump' || h.kind === 'sprout' ? 'stump' : h.kind === 'mark' ? h.mk! : h.kind === 'site' ? 'fill' : t.type === 'arena' ? 'sand' : t.type === 'tierra' || (t.type === 'piedras' && !t.rock) ? 'soil' : 'walk';
   if (!c && h.kind === 'sprout') { const g = growing.get(t); if (g) toast(`Retoño de ${g.type}: ${Math.round(growthProgress(g) * 100)}% crecido. Con una figura puedes arrancarlo y recuperar la semilla.`); return; }
   if (!c) { if (kind !== 'walk' && !(h.kind === 'ancient' || h.kind === 'mound')) toast(h.kind === 'site' ? 'Toca una figura y luego la parcela para rellenarla' : h.kind === 'mark' ? 'Toca una figura y luego una marca para que empiece' : crew.length > 1 ? 'Primero toca a una figura' : 'Primero toca a Arci'); return; }
-  if ((kind === 'tree' || kind === 'fill' || kind === 'stump' || kind === 'plant' || kind === 'path') && crew.some(o => o !== c && o.job?.tile === t)) { toast('Otra figura ya está trabajando ahí'); return; }
+  if ((kind === 'tree' || kind === 'fill' || kind === 'stump' || kind === 'plant' || kind === 'path') && crew.some(o => o !== c && o.job?.tile === t && !o.job.own)) { toast('Otra figura ya está trabajando ahí'); return; }
   const r = order(c, t, kind);
   if (r !== true) { toast(r); return; }
+  for (const o of crew) if (o !== c && o.job?.own && o.job.tile === t && kind !== 'rock') halt(o);   // the one who chose it alone gives way
   marker.position.set(t.wx, topY(t) + 0.03, t.wz); marker.visible = true; markerT = 1;
   select(null);
 }
@@ -219,7 +220,7 @@ export function initInput() {
     // the nearest idle figure gets to work on the new marks
     const kind: MarkKind = lastMode;
     if (!marks.some(q => q.kind === kind) || crew.some(c => c.job?.kind === kind)) return;
-    const idle = crew.filter(c => !c.job && !c.path.length);
+    const idle = crew.filter(isFree);
     for (const c of idle) {
       const here = tileOf(c); const mk = here && nearestMark(here, kind, () => false, 99);
       if (mk && order(c, mk.tile, kind) === true) { toast(`${c.def.name} va a ${kind === 'plant' ? 'plantar' : 'hacer el sendero'}`); return; }
@@ -235,8 +236,8 @@ export function initInput() {
       $('xKinds').innerHTML = ''; $('xKinds').dataset.sig = '';
       // the nearest idle figure starts on the new plots
       if (sites.length && !crew.some(c => c.job?.kind === 'fill')) {
-        const idle = crew.find(c => !c.job && !c.path.length);
-        if (idle) { nextSite(idle); toast(idle.job?.kind === 'fill' ? `${idle.def.name} va a rellenar ${sites.length === 1 ? 'la parcela' : `${sites.length} parcelas`}` : 'Nadie llega a las parcelas: despeja la orilla (árboles o rocas) junto a ellas'); }
+        const idle = crew.find(isFree);
+        if (idle) { nextSite(idle, false); toast(idle.job?.kind === 'fill' ? `${idle.def.name} va a rellenar ${sites.length === 1 ? 'la parcela' : `${sites.length} parcelas`}` : 'Nadie llega a las parcelas: despeja la orilla (árboles o rocas) junto a ellas'); }
         else toast('Toca una figura y luego una parcela para rellenarla');
       }
     }

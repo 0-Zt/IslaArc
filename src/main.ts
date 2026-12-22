@@ -6,7 +6,7 @@ import {
 import { N, setMap, generate, buildTerrain, rebuildDeco, worldGroup, tileAt, tileUnder, landTiles, walkable, grove, terrainDrawCalls, type Tile } from './world/island';
 import { plantIsland, clearTrees, tickTrees, tickLeaves, treeDrawCalls, trees } from './world/trees';
 import { placeRocks, tickRocks, rocks } from './world/rocks';
-import { tickParticles } from './world/particles';
+import { tickParticles, puff } from './world/particles';
 import { updateWater, tickWater } from './world/water';
 import { buildIslet, spawnRuins, clearRuins, tickRuins, prepareBrazier, fixBrazierModels, brasaSpot, checkReach, rebuildBrazier, lightFlame, center as ruinCenter, slots as ruinSlots, archTap, archTile } from './game/ruins';
 import { buildHit , startUpgrade, levelOf } from './game/buildings';
@@ -14,8 +14,10 @@ import { openFlame, openSheet } from './ui/sheets';
 import { unlockAudio, setSound, sfx, tickAmbience } from './audio/sfx';
 import { nightK } from './render/daynight';
 import { tickDay, refreshDay, phaseName, minutesToNight, isNight, waitForNight, waitingNight } from './render/daynight';
+import { tickLife, clearLife, speak } from './game/life';
+import { seedXp, addXp, figLevel, figProgress, lookOf, perkOf } from './game/growth';
 import { S, setState, freshState, loadSave, save, hasSave, clearSave, DATA } from './game/state';
-import { crew, spawnCrew, clearCrew, updateCrew, bfs, occupied, order, selected, select, cheer } from './game/crew';
+import { crew, spawnCrew, clearCrew, updateCrew, bfs, occupied, order, selected, select, cheer, regrow, makeFigure, animFigure } from './game/crew';
 import * as THREE from 'three';
 import { buildings, createBuilding, clearBuildings, tickBuildings, cancelPlace, saved, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, place } from './game/buildings';
 import { spawnGrove, tickGrove, ancients, mound } from './game/grove';
@@ -57,12 +59,15 @@ $('scene').appendChild(renderer.domElement);
 renderer.info.autoReset = false;
 setOccupiedTest(occupied);
 
+let grownUp = false;
 function newGame(state: typeof S | null) {
   exitCave(true); cancelPlace(); closeSheet(); exitExpandMode(); exitMarkMode(); clearFishing(); clearRaft(); clearSites(); clearMarks(); clearRuins(); clearBeach();
   clearCrew(); clearBuildings(); clearForest(); clearLabels();
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
   clearTrees();
+  clearLife();
   setState(state || freshState());
+  grownUp = seedXp();        // older saves: the team already has experience
   setMap(S.map);
   generate(SEED);
   buildIslet(SEED);          // the ruins islet, far out to sea
@@ -106,11 +111,21 @@ let running = false;
 function startGame(state: typeof S | null) {
   controls.autoRotate = false; document.body.classList.remove('titled');
   newGame(state); $('title').hidden = true; running = true; persist();
+  if (grownUp) setTimeout(() => toast('Tus figuras ya traen experiencia de todo lo vivido. Míralas en el Diario, en Equipo.'), 1200);
 }
 const persist = () => save(saved());
 
 initHUD(); initSheetEvents(); initInput(); initProgress();
 initSheets({ centreTile, onReset: () => { clearSave(); newGame(null); persist(); }, onPersist: () => persist(), onLoaded: () => { newGame(loadSave()); persist(); } });
+/* a figure goes up a level: new details on its body, a little party, and what it learned */
+let upAt = 0;
+on('figureUp', (id: CharId, level: number) => {
+  const c = crew.find(q => q.id === id);
+  if (c) { regrow(c); c.cheer = 1.8; if (!caveActive()) { const p = c.root.position; for (const col of ['#f2c14e', '#fff0d0', c.def.color]) puff(p.x, p.y + 0.8, p.z, col, 12, 2.6, 2, p.y); } }
+  const wait = Math.max(0, upAt - performance.now()); upAt = performance.now() + wait + 3900;   // two at once take turns
+  setTimeout(() => { sfx('level'); banner(`¡${CHAR_DEFS[id].name}, nivel ${level}!`, lookOf(id, level), perkOf(id, level) || 'Más vida y manos más rápidas'); }, wait);
+  persist(); refreshHUD();
+});
 on('built', () => persist());
 on('placed', () => persist());
 on('expanded', () => { updateWater(); checkReach(crew[0] ? tileUnder(crew[0].root.position.x, crew[0].root.position.z) : null, bfs); persist(); });
@@ -234,6 +249,7 @@ function frame(now: number) {
   const raw = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;   // the first frame's timestamp can be older than the load time
   const dt = Math.min(0.05, raw); T += dt;
   if (running) { tickDay(dt); S.time += dt; saveAcc += dt; if (saveAcc > DATA.BALANCE.saveEverySeconds) { saveAcc = 0; persist(); } }
+  tickLife(dt, running && !caveActive());
   updateCrew(dt, T);
   tickTrees(dt, T, t => onTreeFallen(t, T));
   tickForest(T);
@@ -276,9 +292,10 @@ if (location.hash === '#debug') {
     get S() { return S; }, crew, buildings, trees, rocks, ancients, get mound() { return mound; }, grove: () => grove,
     renderer, camera, controls, order, tileAt, landTiles, checkGoals, pixelRatio,
     drawCalls: () => ({ terrain: terrainDrawCalls(), trees: treeDrawCalls(), frame: renderer.info.render.calls }),
-    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
+    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); tickLife(0.05, running && !caveActive()); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
     screen: (x: number, y: number, z: number) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); const v = camera.position.clone().set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
     scene, sites, marks, refreshDay, ruinCenter: () => ruinCenter, fillBoard, spawnCrew, rebuildBrazier, lightFlame, buildHit, openFlame, lockPixelRatio, benchRender, setGfx, sun, updateCrew, tickTrees, tickLabelsFn: tickLabels, growing, forestStats, onTap, debugPick, tickLabels, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, openSheet, cheer, select, pointerTarget, sheetOpen, isNight, startSite, startInvention, ruinSlots, persist, cancelFly, startSailing, fishHere, goBack, sailState, DEEP, sailTo: (x: number, z: number) => { const r = new THREE.Raycaster(); r.ray.origin.set(x, 5, z); r.ray.direction.set(0, -1, 0); return sailTap(r); }, startFishing, stopFishing, castAt, fishState, useBait, fishShadows, bestShadow, waitForNight, waitingNight, startUpgrade, levelOf, capOf, nextGoal: () => GOALS[S.goal]?.id || null, achs: () => S.ach,
+    addXp, figLevel, figProgress, speak, regrow, makeFigure, animFigure,
     enterCave, exitCave, caveAct, caveState, caveDebugFloor, tapCell, caveStepDir, caveFace, caveHold, caveActive, mouthTap, blowShell, switchLeader, enterZone, zoneId, battleState, battleChoose, battleMoves, archTap, ardSave, caveWarp, hondoSave, caveDebugMap, trade, offers, traderHere, chapterCard, banner, toast, mouth: () => mouth && { i: mouth.tile.i, j: mouth.tile.j, open: mouth.open, x: mouth.tile.wx, z: mouth.tile.wz },
   };
 }

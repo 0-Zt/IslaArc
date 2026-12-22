@@ -7,7 +7,7 @@ import { emit, on } from '../core/events';
 import { puff, smoke } from '../world/particles';
 import { sfx } from '../audio/sfx';
 import { GOALS } from './goals';
-import { crew, selected, select, order, tileOf, type Crew } from './crew';
+import { crew, selected, select, order, tileOf, isFree, type Crew } from './crew';
 import { enterCave, caveSave, setExitPoint } from './cave';
 import { lightDecal } from '../world/cavebuild';
 
@@ -89,7 +89,7 @@ export function mouthTap() {
     if (!S.tools.pico) { emit('toast', 'La roca volcánica es muy dura: hace falta el pico de metal (en la casa)'); return; }
     const t = mouth.tile;
     const sel: Crew | null | undefined = selected ? crew.find(q => q.id === selected) : null;
-    const who = sel || crew.filter(q => !q.job && !q.path.length).sort((a, b) => dist(a, t) - dist(b, t))[0] || [...crew].sort((a, b) => dist(a, t) - dist(b, t))[0];
+    const who = sel || crew.filter(isFree).sort((a, b) => dist(a, t) - dist(b, t))[0] || [...crew].sort((a, b) => dist(a, t) - dist(b, t))[0];
     if (!who) return;
     const r = order(who, t, 'cueva');
     if (r !== true) { emit('toast', r); return; }

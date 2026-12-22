@@ -1,3 +1,4 @@
+import { figLevel, worksAlone } from '../game/growth';
 import * as THREE from 'three';
 import { on, emit } from '../core/events';
 import { mkIcon } from '../core/canvas';
@@ -65,6 +66,9 @@ export const XICON: Record<string, string> = {
   cristal: mkIcon(['...C...', '..CHC..', '.CCHCC.', '.CCCCC.', '..CCC..', '...C...'], { C: '#5ab8e8', H: '#e8fbff' }),
   medusa: mkIcon(['..GGG..', '.GHGGG.', 'GGGGGGG', '.G.G.G.', '.G.G.G.', 'G..G..G'], { G: '#a8d8f0', H: '#ffffff' }),
   balsa: mkIcon(['...M...', '...MS..', '...MSS.', 'TTTTTTT', 'TLTLTLT', '.......'], { M: '#6a4226', S: '#f0e6d0', T: '#b08450', L: '#7fc955' }),
+  charla: mkIcon(['.WWWWW.', 'WWWWWWW', 'WDWDWDW', 'WWWWWWW', '.WWWWW.', '..W....'], { W: '#5aa0d8', D: '#ffffff' }),
+  sombra: mkIcon(['..GGG..', '.GHGGG.', 'GGGGGGG', '.GGGGG.', '...B...', '...B...'], { G: '#4ea33c', H: '#8ad96b', B: '#7a5030' }),
+  ola: mkIcon(['..BBB..', '.BWWBB.', 'BW..WB.', 'B....BB', 'BB..BBB', 'BBBBBBB'], { B: '#4a8ad0', W: '#e8f6ff' }),
   figurita: mkIcon(['...H...', '..HHH..', '...H...', '.HHHHH.', '..HHH..', '..H.H..'], { H: '#d4ac86' }),
   molde: mkIcon(['.......', 'SSSSSSS', 'SDDSDDS', 'SDDSDDS', 'SSSSSSS', '.......'], { S: '#8a8078', D: '#3a3430' }),
   sello: mkIcon(['..BBB..', '.BBBBB.', 'BBYYYBB', 'BBYBYBB', '.BBBBB.', '..BBB..'], { B: '#b08840', Y: '#f0d070' }),
@@ -177,11 +181,13 @@ function slots() {
 export const visibleRes = () => RES_KEYS.filter(k => { const d = (DATA.RESOURCES as any)[k]; return !d.nohud && (!d.hiddenUntil && !d.hidden) || S.got[k] > 0 || (d.hiddenUntil && has(d.hiddenUntil)); });
 
 const JOB_ICON: Record<string, string> = { tree: 'madera', ancient: 'madera', stump: 'madera', rock: 'piedra', cueva: 'piedra', sand: 'arena', soil: 'tierra', dig: 'tierra', fill: 'tierra', plant: 'semilla', path: 'sendero', build: 'obra', avivar: 'carbon', recoger: 'caja', pescar: 'caracola', navegar: 'balsa' };
+const LIFE_ICON: Record<string, string> = { charlar: 'charla', sentarse: 'sombra', cuidar: 'semilla', mar: 'ola' };
 function badge(c: Crew): [string, string] {
+  if (c.life && !c.life.going) { if (c.life.act === 'dormir') return ['zz', 'zz']; const i = LIFE_ICON[c.life.act]; return i ? ['own', ico(i)] : ['', '']; }
   if (blockedBy(c)) return ['warn', '!'];
   if (c.path.length) return ['', ''];
-  if (!c.job || c.job.kind === 'walk') return ['zz', 'zz'];
-  const k = JOB_ICON[c.job.kind]; return k ? ['work', ico(k)] : ['', ''];
+  if (!c.job || c.job.kind === 'walk') return worksAlone(c.id) ? ['', ''] : ['zz', 'zz'];
+  const k = JOB_ICON[c.job.kind]; return k ? [c.job.own ? 'own work' : 'work', ico(k)] : ['', ''];
 }
 
 export function refreshHUD(dt = 0) {
@@ -222,12 +228,12 @@ export function refreshHUD(dt = 0) {
   const hint = g && !place ? g.hint : undefined;
   // crew portraits
   const lockedHint = !S.flags.musgoFree ? (S.flags.claroVisto ? 'Enterrado en el claro' : 'Alguien falta') : !S.ruins.awake ? (S.flags.islote ? 'Duerme en las ruinas' : 'Algo brilla mar adentro') : '';
-  const sig2 = crew.map(c => c.id).join() + '|' + lockedHint;
+  const sig2 = crew.map(c => c.id + figLevel(c.id)).join() + '|' + lockedHint;
   const box = $('crewRow');
   if (box.dataset.sig !== sig2) {
     box.dataset.sig = sig2;
     const face = (id: CharId, name: string) => { const u = portrait(id); return u ? `<img src="${u}" alt="">` : `<em>${name[0]}</em>`; };
-    box.innerHTML = crew.map(c => `<button class="wcard" data-c="${c.id}" style="--c:${c.def.color}"><span class="face">${face(c.id, c.def.name)}</span><b>${c.def.name}</b><span class="st"></span></button>`).join('')
+    box.innerHTML = crew.map(c => `<button class="wcard" data-c="${c.id}" style="--c:${c.def.color}"><span class="face">${face(c.id, c.def.name)}</span><b>${c.def.name}<i class="lv">${figLevel(c.id)}</i></b><span class="st"></span></button>`).join('')
       + (lockedHint ? `<button class="wcard locked" data-locked="${lockedHint}" aria-label="Figura por descubrir: ${lockedHint}"><span class="face"><em>?</em></span><b>???</b></button>` : '');
   }
   for (const c of crew) {
@@ -241,7 +247,7 @@ export function refreshHUD(dt = 0) {
   }
   const sel = selected && crew.find(c => c.id === selected);
   let tip = document.getElementById('crewTip');
-  const tipHTML = sel ? `<b>${sel.def.name}</b> · toca dónde trabajar` : '';
+  const tipHTML = sel ? `<b>${sel.def.name}</b> nivel ${figLevel(sel.id)} · toca dónde trabajar` : '';
   if (tipHTML && !tip) { tip = document.createElement('div'); tip.id = 'crewTip'; tip.className = 'clay'; $('crew').appendChild(tip); }
   if (tip) { if (!tipHTML) tip.remove(); else if (tip.innerHTML !== tipHTML) tip.innerHTML = tipHTML; }
   $('buildBtn').classList.toggle('hint', hint === 'build' && $('sheet').hidden);

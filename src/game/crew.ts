@@ -16,13 +16,25 @@ import { S, DATA, gain, isFull, type ResKey } from './state';
 import { workSpeed } from './progress';
 import { walkBoost, shovelHits } from './production';
 import { collectAt } from './beach';
+import { figLevel, hasPerk, handSpeed, workXp, OWN_SPEED } from './growth';
 import { sfx, type Sfx } from '../audio/sfx';
 import { buildings, buildHit, isDone, type Building } from './buildings';
 
 export type JobKind = 'tree' | 'rock' | 'sand' | 'soil' | 'stump' | 'fill' | 'ancient' | 'dig' | 'plant' | 'path' | 'build' | 'avivar' | 'recoger' | 'pescar' | 'navegar' | 'cueva' | 'walk';
-export interface Job { kind: JobKind; tile: Tile }
+/** `own`: the figure chose it by itself (game/life.ts). The player's orders always replace it. */
+export interface Job { kind: JobKind; tile: Tile; own?: boolean }
+export type Anim = 'idle' | 'walk' | 'work' | 'wave' | 'fish' | 'sit' | 'sleep' | 'tend' | 'talk';
+/** What a free figure is up to: where it goes, what it does there and for how long. */
+export interface Life { act: string; going: boolean; left: number; anim: Anim; dir?: number; mate?: Crew; at?: Tile; line?: string; done?: () => void }
 export interface Crew extends Figure {
-  job: Job | null; path: Tile[]; anim: 'idle' | 'walk' | 'work' | 'wave' | 'fish';
+  job: Job | null; path: Tile[]; anim: Anim;
+  life?: Life | null;
+  /** seconds before a free figure may decide something by itself */
+  rest?: number;
+  /** 0 = worn out, 1 = fresh: it only matters for what a figure chooses by itself */
+  energy?: number;
+  /** a short line in a speech bubble, and the seconds left */
+  say?: { text: string; left: number };
   /** fishing pose: 0 = holding the rod, 1 = rod thrown forward (cast), -1 = pulled back (strike) */
   swing?: number;
   /** what the figure holds in the fishing pose: the rod, or the paddle on the raft */
@@ -60,10 +72,14 @@ const lampTex = new THREE.CanvasTexture(makeCanvas(64, 64, x => {
 export let selected: CharId | null = null;
 export function select(id: CharId | null) { selected = id; emit('changed'); }
 export const tileOf = (c: Crew) => tileUnder(c.root.position.x, c.root.position.z);
+/** Free to take an order: nothing to do, or busy with something it chose by itself. */
+export const isFree = (c: Crew) => c.job ? !!c.job.own : !!c.life || !c.path.length;
+/** Drops whatever the figure was doing by itself. */
+export function halt(c: Crew) { c.life = null; if (c.job && !c.job.own) return; c.job = null; c.path = []; c.last = undefined; setAnim(c, 'idle'); }
 export const occupied = (t: Tile) => crew.some(c => tileOf(c) === t);
 
 export function spawnCrew(id: CharId, tile: Tile) {
-  const f = buildFigure(id, blob);
+  const f = buildFigure(id, blob, figLevel(id));
   const c: Crew = Object.assign(f, {
     job: null, path: [], anim: 'idle' as const, t: 0, phase: Math.random() * 6, blink: 2 + Math.random() * 3,
     dir: Math.PI / 4, hits: 0, toolKey: 'axe' as ToolKey, workHit: false, lastStep: 0,
@@ -74,9 +90,17 @@ export function spawnCrew(id: CharId, tile: Tile) {
   return c;
 }
 /** A figure that is not part of the island crew (the party inside the cave): built, not placed. */
-export function makeFigure(id: CharId): Crew {
-  const f = buildFigure(id, blob);
+export function makeFigure(id: CharId, level = figLevel(id)): Crew {
+  const f = buildFigure(id, blob, level);
   return Object.assign(f, { job: null, path: [], anim: 'idle' as const, t: 0, phase: Math.random() * 6, blink: 2 + Math.random() * 3, dir: Math.PI, hits: 0, toolKey: 'pickM' as ToolKey, workHit: false, lastStep: 0, off: 0, offz: 0 });
+}
+/** The figure went up a level: same place, same task, a new body. */
+export function regrow(c: Crew) {
+  const old = c.root, up = old.parent, vis = old.visible, f = buildFigure(c.id, blob, figLevel(c.id));
+  f.root.position.copy(old.position); f.root.rotation.copy(old.rotation); f.root.visible = vis; f.ring.visible = false;
+  Object.assign(c, f); c.light = undefined;
+  if (up) { up.remove(old); up.add(c.root); }
+  old.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh && m.geometry.type === 'BufferGeometry') m.geometry.dispose(); });
 }
 /** Runs the clay animation of a figure that is moved by someone else (the cave). */
 export function animFigure(c: Crew, dt: number, T: number) { updateOne(c, dt, T); }
@@ -109,7 +133,7 @@ export function bfs(start: Tile, goal: (t: Tile) => boolean): Tile[] | null {
 }
 
 /** Sends a figure to work on (or walk to) a tile. Returns a reason when it cannot. */
-export function order(c: Crew, tile: Tile, kind: JobKind): true | string {
+export function order(c: Crew, tile: Tile, kind: JobKind, own = false): true | string {
   const here = tileOf(c); if (!here) return 'No hay camino hasta ahí';
   const standOn = kind === 'walk' || kind === 'sand' || kind === 'soil' || kind === 'path' || kind === 'recoger';
   const b: Building | undefined = kind === 'build' || kind === 'avivar' || kind === 'pescar' ? tile.building : undefined;
@@ -118,8 +142,10 @@ export function order(c: Crew, tile: Tile, kind: JobKind): true | string {
     : (t: Tile) => adjacent(t, tile) && Math.abs(t.h - tile.h) <= 1;
   const path = bfs(here, reach);
   if (!path) return kind === 'dig' ? 'Los árboles antiguos no dejan pasar' : 'No hay camino hasta ahí';
-  c.job = { kind, tile }; c.path = path; c.hits = 0;
-  if (GATHER.includes(kind)) c.last = { kind, tile };
+  c.job = { kind, tile, own }; c.path = path; c.hits = 0;
+  if (!own) { c.life = null; c.rest = kind === 'walk' ? 30 : 4; }
+  if (own) c.last = undefined;
+  else if (GATHER.includes(kind)) c.last = { kind, tile };
   else if (kind === 'walk') c.last = undefined;          // sent somewhere on purpose: stay there
   if (!path.length) arrive(c); else setAnim(c, 'walk');
   emit('changed');
@@ -135,7 +161,7 @@ function arrive(c: Crew) {
   else if (j.kind !== 'sand' && j.kind !== 'soil' && j.kind !== 'path') c.dir = Math.atan2(j.tile.wx - p.x, j.tile.wz - p.z);
   setTool(c, j.kind); setAnim(c, 'work'); emit('changed');
 }
-function idle(c: Crew) { c.job = null; c.path = []; setAnim(c, 'idle'); emit('changed'); }
+function idle(c: Crew) { c.life = null; c.job = null; c.path = []; setAnim(c, 'idle'); emit('changed'); }
 /** A task ended: go back to what the figure was gathering before, or rest. */
 function stop(c: Crew) {
   const l = c.last;
@@ -146,7 +172,9 @@ function stop(c: Crew) {
   if (!still || order(c, l.tile, l.kind) !== true) { c.last = undefined; idle(c); }
 }
 
+const LIFE_TEXT: Record<string, string> = { pasear: 'Paseando', charlar: 'Conversando', sentarse: 'Descansando', dormir: 'Durmiendo', mar: 'Mirando el mar', cuidar: 'Cuidando los retoños', celebrar: 'Celebrando' };
 export function statusOf(c: Crew) {
+  if (c.life) return LIFE_TEXT[c.life.act] || 'Paseando';
   if (c.path.length) return 'Caminando';
   const j = c.job; if (!j) return 'Esperando órdenes';
   if (blockedBy(c)) return 'Almacén lleno';
@@ -163,34 +191,40 @@ function nearestTile(c: Crew, test: (t: Tile) => boolean, max = 6, from?: Tile) 
 function nextMark(c: Crew, kind: MarkKind) {
   const here = tileOf(c);
   const m = here && nearestMark(here, kind, t => crew.some(o => o !== c && o.job?.tile === t));
-  if (!m || order(c, m.tile, kind) !== true) stop(c);
+  if (!m || order(c, m.tile, kind, !!c.job?.own) !== true) stop(c);
 }
 /** After finishing a building, the figure moves on to the nearest unfinished one nobody is working on. */
-export function nextBuild(c: Crew) {
+export function nextBuild(c: Crew, own = !!c.job?.own) {
   const here = tileOf(c); if (!here) { stop(c); return; }
   const open = buildings.filter(b => !isDone(b) && !crew.some(o => o !== c && o.job?.kind === 'build' && o.job.tile.building === b))
     .sort((a, b) => (Math.abs(a.i - here.i) + Math.abs(a.j - here.j)) - (Math.abs(b.i - here.i) + Math.abs(b.j - here.j)));
-  for (const b of open) if (order(c, b.tiles[0], 'build') === true) return;
+  for (const b of open) if (order(c, b.tiles[0], 'build', own) === true) return;
   stop(c);
 }
 /** Sends the nearest free figure to an unfinished building. Returns it, or null when everyone is busy. */
 export function assignIdleBuilder(): Crew | null {
   if (crew.some(c => c.job?.kind === 'build')) return null;
-  for (const c of crew.filter(q => !q.job && !q.path.length)) { nextBuild(c); if (c.job?.kind === 'build') return c; }
+  // the player's own choice of figures first, then the nearest
+  for (const c of crew.filter(isFree)) { nextBuild(c, false); if (c.job?.kind === 'build') return c; }
   return null;
 }
 /** After filling a plot, the figure walks on to the nearest plot that still needs filling. */
-export function nextSite(c: Crew) {
+export function nextSite(c: Crew, own = !!c.job?.own) {
   const here = tileOf(c); if (!here) { stop(c); return; }
   const free = sites.filter(s => !crew.some(o => o !== c && o.job?.tile === s.tile))
     .sort((a, b) => (Math.abs(a.i - here.i) + Math.abs(a.j - here.j)) - (Math.abs(b.i - here.i) + Math.abs(b.j - here.j)));
-  for (const s of free) if (order(c, s.tile, 'fill') === true) return;
+  for (const s of free) if (order(c, s.tile, 'fill', own) === true) return;
   stop(c);
 }
 /** Keeps chopping: the nearest standing tree around the figure (or around where it was working). */
 function nextTree(c: Crew, near?: Tile) {
   const free = (t: Tile) => !!t.tree && !t.tree.falling && !crew.some(o => o !== c && o.job?.tile === t);
   const t = nearestTile(c, free, 10, near);
+  if (c.job?.own) {   // by itself it only fells trees of the woods, which grow back
+    const w = nearestTile(c, q => free(q) && !!q.forest, 10, near);
+    if (!w || order(c, w, 'tree', true) !== true) halt(c);
+    return;
+  }
   if (t && order(c, t, 'tree') === true) return;
   c.last = undefined; idle(c);
   emit('toast', `${c.def.name} no encuentra más árboles cerca`);
@@ -201,10 +235,15 @@ const p0 = (c: Crew) => c.root.position;
 const headPos = (c: Crew, dy = 0) => c.root.position.clone().add(new THREE.Vector3(0, 1 + dy, 0));
 
 const HIT_SFX: Partial<Record<JobKind, Sfx>> = { tree: 'chop', ancient: 'chop', rock: 'pick', sand: 'dig', soil: 'dig', stump: 'dig', fill: 'dig', dig: 'dig', plant: 'dig', path: 'dig', build: 'hammer', avivar: 'fire', cueva: 'pick' };
+const DOUBLE: JobKind[] = ['rock', 'sand', 'soil', 'stump', 'fill', 'path'];
 function onWorkHit(c: Crew) {
   const j = c.job; if (!j) return;
-  c.hits++;
-  const fx = HIT_SFX[j.kind]; if (fx) sfx(fx, selected === c.id || crew.length === 1 ? 1 : 0.7);
+  // Arci's double hands (level 3): every blow of the pick or the shovel counts for two
+  const inc = c.id === 'arci' && DOUBLE.includes(j.kind) && hasPerk('arci', 3) ? 2 : 1;
+  c.hits += inc;
+  const every = (n: number) => Math.floor(c.hits / n) - Math.floor((c.hits - inc) / n);
+  workXp(c.id, j.kind, j.own);
+  const fx = HIT_SFX[j.kind]; if (fx) sfx(fx, j.own ? 0.3 : selected === c.id || crew.length === 1 ? 1 : 0.7);
   const B = DATA.BALANCE;
   switch (j.kind) {
     case 'tree': {
@@ -219,11 +258,13 @@ function onWorkHit(c: Crew) {
     }
     case 'rock': {
       const m = j.tile.rock; if (m) m.userData.shake = 1;
-      if (c.hits % B.stoneEveryHits === 0) {
-        gain('piedra', 1, headPos(c));
+      const n = every(B.stoneEveryHits);
+      if (n) {
+        gain('piedra', n, headPos(c));
         if (Math.random() < (S.tools.pico ? B.mineralChanceMetal : B.mineralChance) * (S.inv.picoO ? 1.5 : 1)) {
           // Brasa's heat melts some ore right in the rock
-          if (c.id === 'brasa' && Math.random() < (S.flags.corazon ? 0.8 : 0.4)) { gain('lingote', 1, headPos(c, 0.35)); S.made++; puff(p0(c).x, p0(c).y + 0.6, p0(c).z, '#ffb040', 6, 1.6, 1); }
+          const hot = c.id === 'brasa' ? (S.flags.corazon ? 0.8 : 0.4) : hasPerk('brasa', 3) && crew.some(o => o.id === 'brasa' && p0(o).distanceTo(p0(c)) < 4.5) ? 0.4 : 0;
+          if (hot && Math.random() < hot) { gain('lingote', 1, headPos(c, 0.35)); S.made++; puff(p0(c).x, p0(c).y + 0.6, p0(c).z, '#ffb040', 6, 1.6, 1); }
           else gain('mineral', 1, headPos(c, 0.35));
         }
       }
@@ -232,13 +273,13 @@ function onWorkHit(c: Crew) {
     case 'sand': {
       const p = c.root.position;
       puff(p.x + Math.sin(c.root.rotation.y) * 0.35, p.y + 0.06, p.z + Math.cos(c.root.rotation.y) * 0.35, '#f0d890', 6, 1.6, 1.2, p.y);
-      if (c.hits % B.sandEveryHits === 0) gain('arena', 1, headPos(c));
+      const n = every(B.sandEveryHits); if (n) gain('arena', n, headPos(c));
       break;
     }
     case 'soil': {
       const p = c.root.position;
       puff(p.x + Math.sin(c.root.rotation.y) * 0.35, p.y + 0.06, p.z + Math.cos(c.root.rotation.y) * 0.35, '#7a5030', 6, 1.6, 1.2, p.y);
-      if (c.hits % (S.inv.palaM ? 1 : B.soilEveryHits) === 0) gain('tierra', 1, headPos(c));
+      const n = every(S.inv.palaM ? 1 : B.soilEveryHits); if (n) gain('tierra', n, headPos(c));
       break;
     }
     case 'stump': {
@@ -254,7 +295,7 @@ function onWorkHit(c: Crew) {
     case 'fill': {
       const s: Site | undefined = (j.tile as any).site;
       if (!s || !s.group.parent) { stop(c); return; }
-      if (fillHit(s, S.inv.palaM ? 2 : 1)) { emit('toast', 'La isla creció una casilla'); nextSite(c); }
+      if (fillHit(s, (S.inv.palaM ? 2 : 1) * inc)) { emit('toast', 'La isla creció una casilla'); nextSite(c); }
       break;
     }
     case 'plant': case 'path': {
@@ -272,7 +313,7 @@ function onWorkHit(c: Crew) {
     case 'build': {
       const b: Building | undefined = j.tile.building;
       if (!b || isDone(b)) { nextBuild(c); return; }
-      if (buildHit(b, c.id === 'arci' ? 1.5 : 1)) { c.hits = 0; setTimeout(() => { if (c.job?.kind === 'build') nextBuild(c); }, 500); }
+      if (buildHit(b, c.id === 'arci' ? (hasPerk('arci', 5) ? 3 : 1.5) : 1)) { c.hits = 0; setTimeout(() => { if (c.job?.kind === 'build') nextBuild(c); }, 500); }
       break;
     }
     case 'avivar': {
@@ -324,6 +365,7 @@ export function cheer(seconds = 1.8) {
 
 /* ---------- per-frame update: movement and hand-made clay animation ---------- */
 export function updateCrew(dt: number, T: number) {
+  for (const b of buildings) b.stoked = false;   // set again below while Brasa keeps fanning
   for (const c of crew) updateOne(c, dt, T);
 }
 function updateOne(c: Crew, dt: number, T: number) {
@@ -345,7 +387,7 @@ function updateOne(c: Crew, dt: number, T: number) {
   c.eyes.forEach(e => { e.scale.y = bl; });
 
   const [L, R] = c.arms, [hl, hr] = c.hips;
-  let sy = 1, sxz = 1, bob = 0, lean = 0, hx = 0, hz = 0;
+  let sy = 1, sxz = 1, bob = 0, lean = 0, hx = 0, hz = 0, bz = 0, hy = 0;
   L.rotation.set(0, 0, 0); R.rotation.set(0, 0, 0); hl.rotation.set(0, 0, 0); hr.rotation.set(0, 0, 0); c.head.rotation.set(0, 0, 0);
   for (const k in c.tools) c.tools[k as ToolKey].visible = (c.anim === 'work' && k === c.toolKey) || (c.anim === 'fish' && k === (c.holding || 'rod'));
   if (c.anim === 'idle') {
@@ -356,7 +398,7 @@ function updateOne(c: Crew, dt: number, T: number) {
     const contact = 1 - Math.abs(s); bob = Math.abs(s) * 0.045; sy = 1 - 0.07 * contact; sxz = 1 + 0.035 * contact; lean = 0.08; hz = Math.sin(ph * 0.5) * 0.06;
     const step = Math.floor(ph / Math.PI); if (step !== c.lastStep) { c.lastStep = step; if (Math.random() < 0.4) puff(p.x, p.y + 0.03, p.z, '#d8c8a8', 2, 0.6, 0.6, p.y); }
   } else if (c.anim === 'work') {
-    const cyc = DATA.BALANCE.workCycle / workSpeed(), q = (c.t % cyc) / cyc; let a: number;
+    const cyc = DATA.BALANCE.workCycle / (workSpeed() * handSpeed(c.id) * (c.job?.own && GATHER.includes(c.job.kind) ? OWN_SPEED : 1)), q = (c.t % cyc) / cyc; let a: number;
     if (q < 0.55) { const k = smoothstep(0, 0.55, q); a = lerp(0, -2.85, k); sy = 1 + 0.07 * k; sxz = 1 - 0.035 * k; lean = -0.12 * k; hx = -0.15 * k; }
     else if (q < 0.66) { const k = smoothstep(0.55, 0.66, q); a = lerp(-2.85, -0.75, k); lean = lerp(-0.12, 0.2, k); sy = lerp(1.07, 0.86, k); sxz = lerp(0.965, 1.09, k); hx = lerp(-0.15, 0.12, k); }
     else { const k = smoothstep(0.66, 1, q); a = lerp(-0.75, 0, k); lean = lerp(0.2, 0, k); sy = lerp(0.86, 1, k); sxz = lerp(1.09, 1, k); hx = lerp(0.12, 0, k); }
@@ -384,15 +426,32 @@ function updateOne(c: Crew, dt: number, T: number) {
   } else if (c.anim === 'wave') {
     const w = Math.sin(c.t * 11); R.rotation.z = -2.55 + w * 0.35; L.rotation.z = 0.15; sy = 1 + 0.03 * Math.sin(c.t * 5.5); hz = -0.12 + w * 0.04; bob = Math.max(0, Math.sin(c.t * 5.5)) * 0.03;
   }
+  else if (c.anim === 'sit') {
+    // on the ground, legs out, leaning back a little and looking around
+    const b = Math.sin(T * 1.7 + c.phase); hl.rotation.x = hr.rotation.x = -1.45; hl.rotation.y = 0.18; hr.rotation.y = -0.18;
+    bob = -0.115; sy = 1 + 0.025 * b; sxz = 1 - 0.012 * b; lean = -0.08; L.rotation.set(0.35, 0, 0.35); R.rotation.set(0.35, 0, -0.35); hy = Math.sin(T * 0.45 + c.phase) * 0.45; hx = 0.05 * b;
+  } else if (c.anim === 'sleep') {
+    // flat on its back, breathing slowly
+    const b = Math.sin(T * 1.3 + c.phase); lean = -1.5; bob = 0.17; bz = 0.4; sxz = 1 + 0.03 * b; L.rotation.set(-0.35, 0, 0.3); R.rotation.set(-0.2, 0, -0.25); hz = 0.18; hl.rotation.x = 0.1;
+    c.eyes.forEach(e => { e.scale.y = 0.14; });
+  } else if (c.anim === 'tend') {
+    // crouched over a seedling, patting the soil
+    const s = Math.sin(c.t * 7); sy = 0.86 + 0.02 * s; sxz = 1.06; lean = 0.28; L.rotation.x = -1.1 + 0.25 * s; R.rotation.x = -1.1 - 0.25 * s; hx = 0.2; hz = 0.08 * Math.sin(c.t * 1.5);
+  } else if (c.anim === 'talk') {
+    // turns: whoever has the line moves its hands, the other one nods
+    const mine = !!c.say, s = Math.sin(c.t * 6 + c.phase);
+    if (mine) { R.rotation.set(-1.1 + 0.35 * s, 0, -0.35); L.rotation.set(-0.5 - 0.2 * s, 0, 0.3); bob = Math.abs(s) * 0.025; hz = 0.08 * s; sy = 1 + 0.03 * s; }
+    else { L.rotation.z = 0.12; R.rotation.z = -0.12; hx = 0.06 + 0.07 * Math.sin(c.t * 4 + c.phase); sy = 1 + 0.02 * s; }
+  }
   if (c.cheer && c.cheer > 0) {
     // celebration on top of whatever the figure is doing: hops with both arms up
     c.cheer -= dt;
     const h = Math.abs(Math.sin(c.t * 8 + c.phase));
-    bob = h * 0.28; sy = 1 + 0.08 * h; sxz = 1 - 0.04 * h; lean = 0;
+    bob = h * 0.28; sy = 1 + 0.08 * h; sxz = 1 - 0.04 * h; lean = 0; bz = 0; hy = 0;
     L.rotation.set(0, 0, 2.5 + 0.25 * h); R.rotation.set(0, 0, -2.5 - 0.25 * h); hx = -0.15;
     for (const k in c.tools) c.tools[k as ToolKey].visible = false;
   }
-  c.body.scale.set(sxz, sy, sxz); c.body.position.y = bob; c.body.rotation.x = lean; c.head.rotation.x = hx; c.head.rotation.z = hz;
+  c.body.scale.set(sxz, sy, sxz); c.body.position.y = bob; c.body.position.z = bz; c.body.rotation.x = lean; c.head.rotation.x = hx; c.head.rotation.z = hz; c.head.rotation.y = hy;
   if (c.job?.kind === 'avivar' && c.anim === 'work' && c.job.tile.building) c.job.tile.building.stoked = true;
   // a small pool of light at night: Brasa always glows, the others once the lantern is invented
   const glows = c.id === 'brasa' || !!S.inv.linterna, lk = c.lamp ?? lampK;

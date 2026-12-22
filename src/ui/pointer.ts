@@ -3,7 +3,7 @@ import { scene } from '../render/renderer';
 import { makeCanvas } from '../core/canvas';
 import { landTiles, topY, tileAt, type Tile } from '../world/island';
 import { rocks } from '../world/rocks';
-import { crew, selected, tileOf, type Crew, type JobKind } from '../game/crew';
+import { isFree, crew, selected, tileOf, type Crew, type JobKind } from '../game/crew';
 import { buildings, isDone, place, type Building } from '../game/buildings';
 import { ancients, mound } from '../game/grove';
 import { slots, center, archTile } from '../game/ruins';
@@ -38,7 +38,7 @@ scene.add(arrow);
 const at = (t: Tile, dy = 0.9) => new THREE.Vector3(t.wx, topY(t) + dy, t.wz);
 const overBuilding = (b: Building) => b.group.position.clone().setY(b.group.position.y + 1.9);
 const overFigure = (c: Crew) => c.root.position.clone().setY(c.root.position.y + 2.3);   // above the status bubble
-const busy = (...k: JobKind[]) => crew.some(c => c.job && k.includes(c.job.kind));
+const busy = (...k: JobKind[]) => crew.some(c => c.job && !c.job.own && k.includes(c.job.kind));
 const done = (type: string) => buildings.find(b => b.type === type && isDone(b));
 
 function nearest(from: Tile | null, list: Tile[]) {
@@ -49,7 +49,7 @@ function nearest(from: Tile | null, list: Tile[]) {
 function gather(kinds: JobKind[], who: string, target: () => THREE.Vector3 | null) {
   if (busy(...kinds)) return null;
   const c = crew.find(q => q.id === selected) || null;
-  if (!c) { const f = crew.find(q => q.id === who) || crew.find(q => !q.job) || crew[0]; return f ? overFigure(f) : null; }
+  if (!c) { const f = crew.find(q => q.id === who) || crew.find(isFree) || crew[0]; return f ? overFigure(f) : null; }
   return target();
 }
 const leader = () => crew.find(q => q.id === selected) || crew.find(q => q.id === 'arci') || crew[0];

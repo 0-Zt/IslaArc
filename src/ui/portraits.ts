@@ -1,36 +1,38 @@
 import * as THREE from 'three';
 import { renderer } from '../render/renderer';
+import { figLevel } from '../game/growth';
 import { makeFigure } from '../game/crew';
 import { CHAR_DEFS, type CharId } from '../assets/characters';
 
 /* Portraits of the figures for the HUD: each clay figure is rendered once, head and shoulders,
    into a small transparent image. Same model as in the world, so the faces always match. */
 
-const cache: Partial<Record<CharId, string>> = {};
+const cache: Record<string, string> = {};   // by figure and level
 const SIZE = 192, OUT = 112;
 
-export function portrait(id: CharId): string {
-  if (cache[id]) return cache[id]!;
+export function portrait(id: CharId, level = figLevel(id)): string {
+  const key = id + level;
+  if (cache[key]) return cache[key];
   let url = '';
-  try { url = draw(id); } catch { url = ''; }
-  cache[id] = url;
+  try { url = draw(id, level); } catch { url = ''; }
+  cache[key] = url;
   return url;
 }
 export const faceColor = (id: CharId) => CHAR_DEFS[id]?.color || '#c98655';
 
-function draw(id: CharId) {
+function draw(id: CharId, level: number) {
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight('#fff3e0', '#7a5a40', 1.9));
   const key = new THREE.DirectionalLight('#ffe2c0', 3.0); key.position.set(1.6, 2.2, 2.6); scene.add(key);
   const fill = new THREE.DirectionalLight('#a8c8ff', 0.5); fill.position.set(-2, 0.5, 1); scene.add(fill);
-  const f = makeFigure(id);
+  const f = makeFigure(id, level);
   f.ring.visible = false;
   f.root.traverse(o => { if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'PlaneGeometry') o.visible = false; });   // the shadow blob
   f.root.rotation.y = 0.38;
   scene.add(f.root);
   f.root.updateMatrixWorld(true);
   const head = new THREE.Vector3(); f.head.getWorldPosition(head);
-  const half = 0.5;
+  const tall = id === 'musgo' && level >= 5, half = tall ? 0.6 : 0.5; if (tall) head.y += 0.12;   // room for the little tree
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 20);
   cam.position.set(head.x + 0.03, head.y - 0.05, head.z + 4); cam.lookAt(head.x + 0.03, head.y - 0.05, head.z);   // straight on, a bit below the eyes
   const rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: true });

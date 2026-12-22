@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hasPerk, workXp } from './growth';
 import FISH from '../data/fishing.json';
 import { scene, flyTo, camera, controls, cameraOffset } from '../render/renderer';
 import { makeCanvas } from '../core/canvas';
@@ -6,7 +7,7 @@ import { emit, on } from '../core/events';
 import { tileUnder, tileAt, walkable, topY, DIRS } from '../world/island';
 import { S, gain, pay, type ResKey } from './state';
 import { buildings, isDone, type Building } from './buildings';
-import { crew, order, select, selected, finishTask, tileOf, type Crew } from './crew';
+import { crew, order, select, selected, finishTask, tileOf, isFree, type Crew } from './crew';
 import { addStars, bump } from './progress';
 import { isNight } from '../render/daynight';
 import { puff } from '../world/particles';
@@ -94,9 +95,9 @@ function tickShadows(dt: number, T: number) {
   if (b && S.fish.llave && !S.fish.cofre && !shadows.some(s => s.special)) { const p = spotNear(pierSpot(b)); if (p) addShadow(p[0], p[1], 'l', true); }
   spawnIn -= dt;
   if (spawnIn <= 0) {
-    spawnIn = (sp.raft ? 5 : 7) + Math.random() * 7;
+    spawnIn = ((sp.raft ? 5 : 7) + Math.random() * 7) * (hasPerk('marea', 3) ? 0.6 : 1);
     const near = shadows.filter(s => !s.special && s.mode !== 'flee' && Math.hypot(s.x - sp.stand.x, s.z - sp.stand.z) < 7).length;
-    if (near < 3) { const p = spotNear(sp); if (p) addShadow(p[0], p[1], rollSize(false, !!deepAt(p[0], p[1]))); }
+    if (near < (hasPerk('marea', 3) ? 5 : 3)) { const p = spotNear(sp); if (p) addShadow(p[0], p[1], rollSize(false, !!deepAt(p[0], p[1]))); }
   }
   for (const s of [...shadows]) {
     s.age += dt;
@@ -170,7 +171,7 @@ export function startFishing(b: Building): string | null {
   if (!isDone(b)) return 'El muelle todavía está en obra';
   const sel = selected ? crew.find(c => c.id === selected) : null;
   const tip = pierTip(b);
-  const who = sel || crew.find(c => c.id === 'marea' && !c.job) || [...crew].sort((p, q) => (p.job ? 1 : 0) - (q.job ? 1 : 0) || p.root.position.distanceTo(tip) - q.root.position.distanceTo(tip))[0];
+  const who = sel || crew.find(c => c.id === 'marea' && isFree(c)) || [...crew].sort((p, q) => (isFree(p) ? 0 : 1) - (isFree(q) ? 0 : 1) || p.root.position.distanceTo(tip) - q.root.position.distanceTo(tip))[0];
   if (!who) return 'No hay nadie para pescar';
   // the session exists before the order: a figure already next to the pier arrives at once
   ses = { c: who, b, sp: () => pierSpot(b), onEnd: null, st: 'walking', t: 0, from: new THREE.Vector3(), to: new THREE.Vector3(), target: null, nibbles: 0, next: 0, dip: 0, look: 0, item: null, story: [], cam: { target: controls.target.clone(), zoom: camera.zoom, off: cameraOffset() } };
@@ -308,6 +309,7 @@ function land() {
   if (ses?.c.id === 'marea' && !S.flags.pescaMarea) { S.flags.pescaMarea = true; emit('changed'); }
   const s = ses!; const sh = s.target; const id = s.item!;
   if (sh) { puff(sh.x, WATER_Y + 0.1, sh.z, '#bfe6ff', 12, 2.2, 1.4); removeShadow(sh); }
+  workXp(s.c.id, 'pescar', false, sh?.size === 'l' ? 14 : sh?.size === 'm' ? 8 : 5);
   s.target = null; bobber.visible = line.visible = false; s.c.swing = 0;
   sfx('catch');
   s.st = 'card'; showCard(id, reward(id)); bar();
@@ -406,7 +408,7 @@ export function tickFishing(dt: number, T: number) {
       if (s.look <= 0) {
         s.look = 0.5;
         // Marea reads the water: things come to her line from farther and sooner
-        const mk = s.c.id === 'marea' ? 1.6 : 1;
+        const mk = s.c.id === 'marea' ? (hasPerk('marea', 3) ? 2.4 : 1.6) : 1;
         const near = shadows.filter(sh => sh.mode === 'wander' && Math.hypot(sh.x - s.to.x, sh.z - s.to.z) < (sh.special ? 3.5 : 2.4) * mk).sort((a, b) => Math.hypot(a.x - s.to.x, a.z - s.to.z) - Math.hypot(b.x - s.to.x, b.z - s.to.z))[0];
         if (near && Math.random() < (mk > 1 ? 0.95 : 0.6)) { s.target = near; near.mode = 'approach'; s.st = 'approach'; bar(); }
       }

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { camera } from '../render/renderer';
 import { setFigureAnim, type Crew } from './crew';
+import { addXp, bonusHp, power } from './growth';
 import { GLOW, type Golem } from '../world/cavebuild';
 import { sfx } from '../audio/sfx';
 import { puff } from '../world/particles';
@@ -16,14 +17,14 @@ import { puff } from '../world/particles';
 
 type MoveId = 'pico' | 'cubrir' | 'musgo' | 'brotes' | 'absorber' | 'avivar' | 'agua' | 'neblina';
 /* descriptions name the enemy's bar (heat, anger) and its second phase (red-hot, in bloom) */
-const MOVES: Record<MoveId, { name: string; desc: (b: string, r: string) => string }> = {
-  pico: { name: 'Golpe de pico', desc: b => `Le quita 10 de ${b}` },
+const MOVES: Record<MoveId, { name: string; desc: (b: string, r: string, n: (v: number) => number) => string }> = {
+  pico: { name: 'Golpe de pico', desc: (b, _r, n) => `Le quita ${n(10)} de ${b}` },
   cubrir: { name: 'Cubrir', desc: () => 'El equipo recibe la mitad del próximo golpe' },
-  musgo: { name: 'Musgo húmedo', desc: (b, r) => `Baja 8 de ${b}; 15 si está ${r}` },
+  musgo: { name: 'Musgo húmedo', desc: (b, r, n) => `Baja ${n(8)} de ${b}; ${n(15)} si está ${r}` },
   brotes: { name: 'Brotes', desc: () => 'Cura 9 a todo el equipo y levanta a quien cayó' },
-  absorber: { name: 'Absorber', desc: b => `Se traga 9 de ${b} y recupera 5 de vida` },
+  absorber: { name: 'Absorber', desc: (b, _r, n) => `Se traga ${n(9)} de ${b} y recupera 5 de vida` },
   avivar: { name: 'Avivar', desc: () => 'El próximo ataque de otra figura pega ×1,6' },
-  agua: { name: 'Chorro de agua', desc: (b, r) => `Baja 9 de ${b}; 16 si está ${r}` },
+  agua: { name: 'Chorro de agua', desc: (b, r, n) => `Baja ${n(9)} de ${b}; ${n(16)} si está ${r}` },
   neblina: { name: 'Neblina', desc: () => 'El próximo golpe pega la mitad y el equipo recupera 4' },
 };
 const KIT: Record<string, MoveId[]> = { arci: ['pico', 'cubrir'], musgo: ['musgo', 'brotes'], brasa: ['absorber', 'avivar'], marea: ['agua', 'neblina'] };
@@ -132,7 +133,7 @@ function render() {
   el.querySelector('.bIntent')!.innerHTML = state === 'end' ? '' : `<small>Lo próximo que hará:</small> ${INTENTS[intent.id].text(NAME[fighters[intent.target]?.id] || '')}`;
   el.querySelector('.bTeam')!.innerHTML = fighters.map((f, k) => `<div class="bF${k === turn && state === 'choose' ? ' on' : ''}${f.down ? ' down' : ''}"><b>${NAME[f.id]}</b><div class="bHp"><i style="width:${f.hp / f.max * 100}%"></i></div><small>${f.down ? 'caída' : `${f.hp}/${f.max}`}</small></div>`).join('');
   const f = fighters[turn];
-  el.querySelector('.bMoves')!.innerHTML = state === 'choose' && f ? (KIT[f.id] || KIT.arci).map(m => `<button data-move="${m}"><b>${MOVES[m].name}</b><small>${MOVES[m].desc(barName().toLowerCase(), redName())}</small></button>`).join('') : '';
+  el.querySelector('.bMoves')!.innerHTML = state === 'choose' && f ? (KIT[f.id] || KIT.arci).map(m => `<button data-move="${m}"><b>${MOVES[m].name}</b><small>${MOVES[m].desc(barName().toLowerCase(), redName(), v => Math.round(v * power(f.id)))}</small></button>`).join('') : '';
 }
 /** A number that floats up from a point in the world (damage, healing, heat). */
 function float(at: THREE.Vector3, text: string, cls: string) {
@@ -147,7 +148,7 @@ export function startBattle(opts: { party: Crew[]; homes: THREE.Vector3[]; golem
   ui();
   foe = FOES[opts.foe || 'golem'];
   golem = opts.golem; onEnd = opts.onEnd; golemBase.copy(golem.g.position); golemRotY = golem.g.rotation.y;
-  fighters = opts.party.map((c, k) => ({ c, id: c.id, hp: HP[c.id] || 36, max: HP[c.id] || 36, home: opts.homes[k].clone(), down: false }));
+  fighters = opts.party.map((c, k) => ({ c, id: c.id, hp: (HP[c.id] || 36) + bonusHp(c.id), max: (HP[c.id] || 36) + bonusHp(c.id), home: opts.homes[k].clone(), down: false }));
   for (const f of fighters) { f.c.root.position.copy(f.home); f.c.dir = Math.PI; f.c.root.rotation.set(0, Math.PI, 0); setFigureAnim(f.c, 'idle'); }
   heat = foe.heat; phase = 1; turn = 0; cover = false; mist = false; boost = 0; reheated = false; round = 1; calm = false; strike = 0;
   const gw = golem.g.getWorldPosition(new THREE.Vector3());
@@ -182,6 +183,7 @@ function finish(win: boolean) {
       poseTo = 1; await wait(2);
     }
     $('battle').hidden = true; state = 'off';
+    for (const f of fighters) addXp(f.id, win ? 60 : 15);
     for (const f of fighters) { f.c.root.rotation.set(0, f.c.dir, 0); }
     onEnd?.(win);
   })();
@@ -217,13 +219,13 @@ function cool(n: number) {
 }
 async function lunge(f: Fighter) { const dir = golemAt(0).sub(f.home).setY(0).normalize(); lunges.push({ f, t: 0, d: 0.45, dir }); await wait(0.22); }
 async function act(f: Fighter, m: MoveId) {
-  const mult = boost && f.id !== 'brasa' ? 1.6 : 1;
+  const fan = boost && f.id !== 'brasa' ? 1.6 : 1, mult = fan * power(f.id);
   const red = phase === 2;
   switch (m) {
     case 'pico': {
-      log(`${NAME[f.id]} golpea con el pico${mult > 1 ? ', avivado por Brasa' : ''}.`);
+      log(`${NAME[f.id]} golpea con el pico${fan > 1 ? ', avivado por Brasa' : ''}.`);
       f.c.toolKey = 'pickM'; setFigureAnim(f.c, 'work'); await lunge(f); sfx('hit');
-      cool(Math.round(10 * mult)); if (mult > 1) boost = 0;
+      cool(Math.round(10 * mult)); if (fan > 1) boost = 0;
       await wait(0.4); setFigureAnim(f.c, 'idle'); break;
     }
     case 'cubrir': {
@@ -235,7 +237,7 @@ async function act(f: Fighter, m: MoveId) {
       const n = Math.round((red ? 15 : 8) * mult);
       log(red ? `Musgo lanza musgo húmedo sobre ${foe.redOn || 'la piedra al rojo'}: ¡vapor!` : 'Musgo lanza musgo húmedo.');
       await lunge(f); sfx('splash', 0.7); const g = golemAt(1); puff(g.x, 1.2, g.z, '#7ac060', 10, 1.6, 1, 0); if (red) puff(g.x, 1.4, g.z, '#f0f0f0', 16, 2.6, 1.2, 0);
-      cool(n); if (mult > 1) boost = 0; await wait(0.5); break;
+      cool(n); if (fan > 1) boost = 0; await wait(0.5); break;
     }
     case 'agua': {
       const n = Math.round((red ? 16 : 9) * mult);
@@ -243,7 +245,7 @@ async function act(f: Fighter, m: MoveId) {
       await lunge(f); sfx('splash'); const g = golemAt(1);
       for (let k = 0; k < 6; k++) puff(f.home.x + (g.x - f.home.x) * k / 6, 0.9, f.home.z + (g.z - f.home.z) * k / 6, '#7ec8f0', 3, 0.6, 0.4, 0);
       puff(g.x, 1.2, g.z, '#f4f8ff', red ? 20 : 10, 2.4, 1.2, 0);
-      cool(n); if (mult > 1) boost = 0; await wait(0.5); break;
+      cool(n); if (fan > 1) boost = 0; await wait(0.5); break;
     }
     case 'neblina': {
       mist = true; log('Marea levanta una neblina fresca: el próximo golpe pegará la mitad.'); sfx('splash', 0.5);
@@ -261,7 +263,7 @@ async function act(f: Fighter, m: MoveId) {
     }
     case 'absorber': {
       log(`Brasa se pega ${foe.on || 'al gólem'} y se traga su ${barName().toLowerCase()}.`);
-      await lunge(f); sfx('fire'); cool(9);
+      await lunge(f); sfx('fire'); cool(Math.round(9 * mult));
       const h = Math.min(5, f.max - f.hp); f.hp += h; if (h) float(f.home.clone().setY(1.3), `+${h}`, 'heal');
       const g = golemAt(1); for (let k = 0; k < 6; k++) puff(g.x + (f.home.x - g.x) * k / 6, 1, g.z + (f.home.z - g.z) * k / 6, '#ffb040', 2, 0.6, 0.4, 0);
       await wait(0.5); break;

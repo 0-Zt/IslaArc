@@ -12,7 +12,9 @@ import { buildFloor, lavaScroll, GLOW, DIR_ANGLE, CAVE_X, CAVE_Z, FARO_X, FARO_Z
 import { zoneLifeStart, zoneLifeStop, tickZoneLife } from '../world/zonelife';
 import { nightK } from '../render/daynight';
 import { vbox } from '../assets/voxel';
-import { makeFigure, animFigure, setFigureAnim, crew, select, type Crew } from './crew';
+import { addXp } from './growth';
+import { on as onEvent } from '../core/events';
+import { makeFigure, regrow, animFigure, setFigureAnim, crew, select, type Crew } from './crew';
 import { S, gain, type ResKey, type CaveSave, type CaveFloorSave } from './state';
 import { smoke } from '../world/particles';
 import { addStars } from './progress';
@@ -755,8 +757,9 @@ function actionLabel(): string {
   }
   return '';
 }
+onEvent('figureUp', (id: string) => { const m = party.find(q => q.c.id === id); if (m && active) { regrow(m.c); m.c.cheer = 1.4; refreshWho(); } });
 function work(seconds: number, tool: ToolKey | '', done: () => void) {
-  const c = leader().c; c.toolKey = tool as ToolKey; setFigureAnim(c, 'work'); busyT = seconds; onBusy = done;
+  const c = leader().c; c.toolKey = tool as ToolKey; setFigureAnim(c, 'work'); busyT = seconds; onBusy = done; addXp(c.id, 6);
 }
 const say = (t: string) => emit('toast', t);
 const lead = () => leader().c.def.name;

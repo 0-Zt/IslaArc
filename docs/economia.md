@@ -155,6 +155,10 @@ Medido con el bot después de los cambios:
 - **Ajuste de la meta del bot:** el bot no se equivoca, no lee y resuelve cada acertijo en 45 s. 29 minutos del bot deberían ser cerca de una hora para una persona, dentro del objetivo de 60–80 minutos. Queda confirmarlo con 3 personas.
 - **Pendiente:** el mineral y la piedra todavía sobran un poco al final del capítulo 4; la cueva (antorchas, pico de obsidiana) y la parte 2 (barco de trueques) les darán destino.
 
+## Figuras que crecen (v0.24)
+
+Medido con Arci picando piedra durante un minuto: 26 al nivel 1, 57 al nivel 3 y 62 al nivel 5. Una figura que trabaja por su cuenta va al 60 % y para cuando el almacén llega al 80 %. Falta revisar con el bot si la piedra sobra en los capítulos finales.
+
 ## 8. Orden de trabajo
 
 1. **Hecho · v0.12 · Economía, parte 1:** almacén y topes con la burbuja "Lleno", mejoras de nivel 2 para casa, horno, aserradero y almacén, carbón, parcelas con costo creciente, nuevo balance de costos, y el bot con registro y gráfico.

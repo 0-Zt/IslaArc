@@ -3,7 +3,7 @@ import { scene, controls, camera, flyTo, cameraOffset, cancelFly } from '../rend
 import { emit, on } from '../core/events';
 import { S } from './state';
 import { buildings, isDone, type Building } from './buildings';
-import { crew, order, select, selected, finishTask, type Crew } from './crew';
+import { crew, order, select, selected, finishTask, isFree, type Crew } from './crew';
 import { tileAt, tileUnder, walkable, topY, DIRS, N } from '../world/island';
 import { deepAt, surgeAt, outOfSea, nearWaves, pastWaves, calmWaves, nearFaro } from '../world/sea';
 import { enterZone } from './cave';
@@ -46,7 +46,7 @@ export function startSailing(b: Building): string | null {
   if (fishingActive()) stopFishing();
   const sel = selected ? crew.find(c => c.id === selected) : null;
   const tip = pierTip(b);
-  const who = sel || [...crew].sort((p, q) => (p.job ? 1 : 0) - (q.job ? 1 : 0) || p.root.position.distanceTo(tip) - q.root.position.distanceTo(tip))[0];
+  const who = sel || [...crew].sort((p, q) => (isFree(p) ? 0 : 1) - (isFree(q) ? 0 : 1) || p.root.position.distanceTo(tip) - q.root.position.distanceTo(tip))[0];
   if (!who) return 'No hay nadie para remar';
   sail = { c: who, b, mode: 'boarding', pos: moorPos(b), heading: moorHeading(b), target: null, route: [], toWaves: false, speed: 0, cam: { target: controls.target.clone(), zoom: camera.zoom, off: cameraOffset() }, said: '', deep: '' };
   const r = order(who, b.tiles[0], 'pescar');

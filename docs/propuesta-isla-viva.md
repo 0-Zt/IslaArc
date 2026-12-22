@@ -1,6 +1,6 @@
 # Propuesta: la isla viva
 
-Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; lo demás es propuesta y espera decisión.
+Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; las propuestas 1 y 2 están hechas en la v0.24. Lo demás espera decisión.
 
 ## Lo que encontró la revisión
 
@@ -11,13 +11,13 @@ Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026)
 | Cuevas | Muy oscuras, con anillos alrededor de la luz; la cámara casi solo mostraba los sombreros | Arreglado (v0.23) |
 | Rendimiento | Cerca de 440 órdenes de dibujo por cuadro con la isla construida | Ahora unas 256 (v0.23) |
 | Rendimiento | Los árboles son la mayor parte de los triángulos | Pendiente |
-| Figuras | Nunca cambian: misma vida en combate, misma fuerza y mismo aspecto del capítulo 1 al 13 | Propuesta 1 |
-| Figuras | Sin una orden se quedan quietas con «zzz» | Propuesta 2 |
+| Figuras | Nunca cambian: misma vida en combate, misma fuerza y mismo aspecto del capítulo 1 al 13 | Arreglado (v0.24) |
+| Figuras | Sin una orden se quedan quietas con «zzz» | Arreglado (v0.24) |
 | Edificios | Subir de nivel solo agrega un banderín | Propuesta 3 |
 | Isla | Fuera del equipo y los ayudantes, no vive nadie en ella | Propuesta 4 |
-| Pruebas | Las pruebas automáticas no están guardadas en el repositorio | Pendiente |
+| Pruebas | Las pruebas automáticas no están guardadas en el repositorio | Las dos de la v0.24 ya están en `pruebas/`; faltan los capítulos |
 
-## 1. Figuras que crecen
+## 1. Figuras que crecen (hecho, v0.24)
 
 Cada figura gana experiencia en lo que hace: talar, picar, construir, pescar, pelear. Cinco niveles por figura.
 
@@ -31,7 +31,7 @@ Cada figura gana experiencia en lo que hace: talar, picar, construir, pescar, pe
 | Brasa | Grietas más anchas · el mineral cercano sale fundido | Corona de llamas · mantiene encendido el horno desde lejos |
 | Marea | Capa de espuma · los peces se acercan | Caracola en la espalda · riega toda una zona |
 
-## 2. Figuras con vida propia (la IA interna)
+## 2. Figuras con vida propia, la IA interna (hecho, v0.24)
 
 No necesita internet ni un modelo de lenguaje. Cada figura libre puntúa varias acciones según lo que pasa a su alrededor y elige la mejor, con un poco de azar y de personalidad.
 
@@ -78,7 +78,7 @@ Personajes pequeños con una sola tarea clara, movidos por la misma IA. Llegan c
 
 | Versión | Qué trae | Por qué en ese lugar |
 | --- | --- | --- |
-| v0.24 | Figuras que crecen y con vida propia (1 y 2) | Es lo que más cambia el juego y la base de los vecinos |
+| v0.24 (hecho) | Figuras que crecen y con vida propia (1 y 2) | Es lo que más cambia el juego y la base de los vecinos |
 | v0.25 | Isla que crece y los dos primeros vecinos (3 y 4) | Usa la IA ya probada |
 | v0.26 | Clima y eventos (5) | Da motivos para volver |
 | v0.27 | El origen, capítulo 14 | Llega con figuras que ya crecieron contigo |

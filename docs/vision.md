@@ -151,7 +151,8 @@ Antes de agregar algo, cuatro preguntas. Si responde que sí a dos o más, entra
 | v0.21 · hecho | **La Selva Enredada:** la isla de Musgo, el río de capullos, la planta carnívora, el templo, las raíces del Ceibo, el guardián de raíces y el Ceibo en tu isla | Cap. 12 |
 | v0.22 · hecho | **Las Profundidades y economía 2:** pisos que cambian en cada visita, arcilla azul, lagartos de cuarzo, campamento y puerta de los Alfareros; ayudantes de arcilla en puestos; el barco de trueques | Cap. 13 |
 | v0.23 · hecho | **Luz, viento y agua:** mejora gráfica y de rendimiento | — |
-| Por decidir | Las propuestas de docs/propuesta-isla-viva.md: figuras que crecen, vida propia, vecinos | — |
+| v0.24 · hecho | **Figuras vivas:** cinco niveles por figura con habilidades y cambios visuales; vida propia cuando están libres | — |
+| Por decidir | Lo que sigue en docs/propuesta-isla-viva.md: isla que crece, vecinos, clima y eventos | — |
 | Después | **El origen, parte 1:** del otro lado de la puerta, la quinta figura | Cap. 14 |
 | Después | **El origen:** la ciudad de los Alfareros, el Espectro, el final | — |
 
