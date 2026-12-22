@@ -1,4 +1,4 @@
-import { applyBlend, applyTime, gfx, type TimeKey } from './renderer';
+import { applyBlend, applyTime, gfx, setRelight, type TimeKey } from './renderer';
 import { S, DATA } from '../game/state';
 import { emit } from '../core/events';
 
@@ -55,5 +55,6 @@ export function tickDay(dt: number) {
   const night = nightK > 0.5;
   if (night !== wasNight) { wasNight = night; emit('nightChanged', night); if (night) emit('toast', 'Cae la noche'); }
 }
+setRelight(() => { if (gfx.daycycle) applyClock(S.clock); else applyTime('manana'); });
 /** Forces a redraw of the lighting right away (after loading a game or changing the setting). */
 export function refreshDay() { acc = 1; wasNight = S.clock > 0.6 && S.clock < 0.92; if (gfx.daycycle) applyClock(S.clock); else { nightK = 0; lampK = 0; applyTime('manana'); } }

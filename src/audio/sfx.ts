@@ -117,6 +117,19 @@ function startWaves() {
   dlfo.connect(dlg).connect(droneBus.gain);
   d.connect(dl).connect(droneBus).connect(ambBus); d.start(); dlfo.start();
 }
+/* rain and wind: two loops of the same noise that rise and fall with the weather */
+let rainBus: GainNode | null = null, windBus: GainNode | null = null;
+function startSky() {
+  if (!ctx) return;
+  const loop = (type: BiquadFilterType, f: number, q: number) => { const s = ctx!.createBufferSource(); s.buffer = noiseBuf; s.loop = true; const fl = ctx!.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = ctx!.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(ambBus); s.start(); return { g, fl }; };
+  rainBus = loop('highpass', 2600, 0.4).g;
+  const w = loop('bandpass', 420, 1.4); windBus = w.g;
+  const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = 0.17; og.gain.value = 190; o.connect(og).connect(w.fl.frequency); o.start();
+}
+export function setRainSound(rain: number, wind: number) {
+  if (!ctx) return; if (!rainBus) { if (rain < 0.02 && wind < 0.02) return; startSky(); }
+  rainBus!.gain.setTargetAtTime(rain * 0.17, ctx.currentTime, 0.4); windBus!.gain.setTargetAtTime(wind * 0.5 + rain * 0.06, ctx.currentTime, 0.4);
+}
 let ambAcc = 0, cave = false, lavaNear = false, wavesBus: GainNode | null = null, droneBus: GainNode | null = null;
 /** Underground there are no birds: drops of water with a little echo, and the mountain rumbling now and then. */
 export function setCaveAmbience(on: boolean, lava = false) {

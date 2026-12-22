@@ -1,3 +1,4 @@
+import { weather } from '../game/weather';
 import { figLevel, worksAlone } from '../game/growth';
 import * as THREE from 'three';
 import { on, emit } from '../core/events';
@@ -69,6 +70,14 @@ export const XICON: Record<string, string> = {
   charla: mkIcon(['.WWWWW.', 'WWWWWWW', 'WDWDWDW', 'WWWWWWW', '.WWWWW.', '..W....'], { W: '#5aa0d8', D: '#ffffff' }),
   sombra: mkIcon(['..GGG..', '.GHGGG.', 'GGGGGGG', '.GGGGG.', '...B...', '...B...'], { G: '#4ea33c', H: '#8ad96b', B: '#7a5030' }),
   ola: mkIcon(['..BBB..', '.BWWBB.', 'BW..WB.', 'B....BB', 'BB..BBB', 'BBBBBBB'], { B: '#4a8ad0', W: '#e8f6ff' }),
+  lluvia: mkIcon(['.WWWWW.', 'WWWWWWW', 'WWWWWWW', '.B..B..', 'B..B..B', '..B..B.'], { W: '#b8c4d4', B: '#4a9ae0' }),
+  arco: mkIcon(['..RRR..', '.ROOOR.', 'ROYYYOR', 'ROY.YOR', 'ROY.YOR', '.......'], { R: '#e86a5a', O: '#f2b040', Y: '#58b8f0' }),
+  viento: mkIcon(['.WWWW..', '....W..', 'WWWWWWW', '......W', 'WWWW...', '...W...'], { W: '#7ab0c8' }),
+  niebla: mkIcon(['.......', 'GGGGGG.', '.LLLLLL', 'GGGGG..', '..LLLLL', 'GGGGGG.'], { G: '#a8b4c0', L: '#ccd6de' }),
+  gaviota: mkIcon(['.......', 'G.....G', 'GG.W.GG', '.GWWWG.', '..WWWO.', '...W...'], { G: '#9aa4b0', W: '#ffffff', O: '#f2a030' }),
+  tortuga: mkIcon(['.......', '..GGG..', '.GDGDG.', '.GGGGGL', '.LLLLLL', '.L...L.'], { G: '#5fa068', D: '#3f7048', L: '#a8d080' }),
+  estrellas: mkIcon(['......Y', '....WYY', '...W..Y', '..W....', '.W.....', 'W......'], { Y: '#ffe070', W: '#bcd8ff' }),
+  fantasma: mkIcon(['..W.W..', '.WW.WW.', '.WW.WW.', '...B...', 'BBBBBBB', '.BBBBB.'], { W: '#c8ecf8', B: '#6aa4c8' }),
   figurita: mkIcon(['...H...', '..HHH..', '...H...', '.HHHHH.', '..HHH..', '..H.H..'], { H: '#d4ac86' }),
   molde: mkIcon(['.......', 'SSSSSSS', 'SDDSDDS', 'SDDSDDS', 'SSSSSSS', '.......'], { S: '#8a8078', D: '#3a3430' }),
   sello: mkIcon(['..BBB..', '.BBBBB.', 'BBYYYBB', 'BBYBYBB', '.BBBBB.', '..BBB..'], { B: '#b08840', Y: '#f0d070' }),
@@ -252,7 +261,8 @@ export function refreshHUD(dt = 0) {
   if (tip) { if (!tipHTML) tip.remove(); else if (tip.innerHTML !== tipHTML) tip.innerHTML = tipHTML; }
   $('buildBtn').classList.toggle('hint', hint === 'build' && $('sheet').hidden);
   // time of day: a sun that sinks into a moon
-  const ck = nightK > 0.5 ? 'moon' : 'sun';
+  const ck = (nightK > 0.5 ? 'moon' : 'sun'), wx = weather();
+  if ($('clock').dataset.w !== wx) $('clock').dataset.w = wx;
   const clk = $('clock');
   if (clk.dataset.k !== ck) {
     clk.dataset.k = ck;

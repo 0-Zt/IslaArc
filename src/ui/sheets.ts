@@ -98,7 +98,7 @@ function upgradeHTML(b: Building) {
 function render() {
   sig = signature();
   const seg = (key: string, opts: [string, string][], cur: string) => `<div class="seg" role="group">${opts.map(([v, n]) => `<button data-set="${key}" data-val="${v}" class="${cur === v ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-  const onoff = (key: 'bloom' | 'vignette' | 'shadows' | 'fps' | 'cap60' | 'daycycle' | 'sound') => seg(key, [['1', 'Sí'], ['0', 'No']], gfx[key] ? '1' : '0');
+  const onoff = (key: 'bloom' | 'vignette' | 'shadows' | 'fps' | 'cap60' | 'daycycle' | 'weather' | 'sound') => seg(key, [['1', 'Sí'], ['0', 'No']], gfx[key] ? '1' : '0');
   let h = '<div class="grab"></div><button class="x" data-act="close" aria-label="Cerrar">×</button>';
   if (type === 'build') {
     h += '<h2>Construir</h2><p>Paga los materiales, ubica la obra con la guía amarilla y una figura la levanta a martillazos.</p>';
@@ -230,6 +230,7 @@ function render() {
       + `<div class="row col"><div class="info"><b>Viñeta</b><small>Bordes de la pantalla un poco más oscuros.</small></div>${onoff('vignette')}</div>`
       + `<div class="row col"><div class="info"><b>Calidad</b><small>Alta: resolución completa y sombras más finas. Baja: la isla se dibuja a 1,5× (la interfaz sigue nítida), bastante más liviano.</small></div>${seg('quality', [['alta', 'Alta'], ['baja', 'Baja']], gfx.quality)}</div>`
       + `<div class="row col"><div class="info"><b>Ciclo de día y noche</b><small>Un día completo dura unos ${DATA.BALANCE.dayMinutes} minutos. Algunas cosas solo pasan de noche.</small></div>${onoff('daycycle')}</div>`
+      + `<div class="row col"><div class="info"><b>Clima</b><small>Lluvia, viento y niebla de vez en cuando. Apágalo si prefieres siempre despejado o si el celular va lento.</small></div>${onoff('weather')}</div>`
       + `<div class="row col"><div class="info"><b>Limitar a 60 cuadros por segundo</b><small>En pantallas de 120 Hz evita que el celular se caliente y se ponga lento.</small></div>${onoff('cap60')}</div>`
       + `<div class="row col"><div class="info"><b>Mostrar cuadros por segundo</b><small>Útil para probar qué tan fluido va.</small></div>${onoff('fps')}</div>`
       + '<div class="row"><button class="btn" data-act="gfxReset" style="width:100%">Volver a los valores recomendados</button></div>';

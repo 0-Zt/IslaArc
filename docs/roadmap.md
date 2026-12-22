@@ -316,6 +316,17 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Dos vecinos:** **Tuca**, la hormiga cargadora (con almacén y tres puestos), lleva 3 materiales por viaje; **Pinza**, el cangrejo guardián (muelle nivel 2), abre las cajas de la playa y avisa de botellas y del barco. Se ven en Diario → Equipo → Vecinos.
 - Código: `src/assets/volcano.ts`, `src/game/cavemouth.ts`, `src/game/neighbors.ts`, `src/game/stage.ts`.
 
+## Clima y visitas (v0.26)
+
+- **Lluvia:** gotas, suelo mojado y luz gris; los retoños crecen al doble. Arci y Brasa se cubren con una hoja y esperan junto a una pared; Marea baila. Si termina de día, sale un **arcoíris**.
+- **Viento fuerte:** vuelan hojas, los árboles se sacuden y caen **ramas** (3 a 5 de madera, a veces una semilla). Las figuras libres también las recogen.
+- **Niebla:** entra desde el mar. De noche, si ya navegaste, pasa **el barco sin luces** frente a la playa: tocarlo cuenta un pedazo de historia y deja una estrella en la arena.
+- **Visitas:** la **gaviota ladrona** (tres toques y suelta su botín, que nunca es tuyo), la **tortuga perdida** (una figura la lleva al mar, +2 ★) y las **estrellas fugaces** (una cae en la isla).
+- **Regla:** nada quita materiales ni castiga; si no haces caso, se van solas. Todo empieza cuando hay una casa.
+- **Ritmo:** un cambio de clima cada 3 a 5 minutos y una visita cada 2,5 a 4,5 minutos de juego. Números y frases en `src/data/clima.json`.
+- **Diario → Hallazgos → Cielo y visitas:** 8 cosas por ver (+6 ★ al completar). El reloj muestra el clima y se puede apagar en Ajustes.
+- Sonido de lluvia y de viento. Código: `src/render/skyfx.ts`, `src/game/weather.ts`, `src/game/visits.ts`.
+
 ## Pendiente
 
 - **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.

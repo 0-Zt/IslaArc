@@ -19,6 +19,8 @@ import { S } from '../game/state';
 import { ready as readyReq } from '../game/board';
 import { ruinPropMeshes, shrineMeshes, slotOf, isIslet, archTap } from '../game/ruins';
 import { neighborMeshes, greet } from '../game/neighbors';
+import { dropMeshes } from '../game/weather';
+import { visitMeshes, visitTap } from '../game/visits';
 import { beachMeshes } from '../game/beach';
 import { $, toast, refreshHUD, img } from './hud';
 import { openSheet, closeSheet, sheetOpen, openRuin, openFlame, openDiario } from './sheets';
@@ -39,11 +41,13 @@ export function centreTile(): Tile | null {
   return h ? h.object.userData.tile : null;
 }
 
-type Hit = { d: number; kind: 'neighbor' | 'char' | 'building' | 'tree' | 'rock' | 'ancient' | 'mound' | 'stump' | 'sprout' | 'mark' | 'site' | 'ruin' | 'shrine' | 'arch' | 'beach' | 'cave' | 'tile'; mk?: MarkKind; k?: number; tile?: Tile; id?: any; b?: any };
+type Hit = { d: number; kind: 'visit' | 'neighbor' | 'char' | 'building' | 'tree' | 'rock' | 'ancient' | 'mound' | 'stump' | 'sprout' | 'mark' | 'site' | 'ruin' | 'shrine' | 'arch' | 'beach' | 'cave' | 'tile'; mk?: MarkKind; k?: number; tile?: Tile; id?: any; b?: any };
 function pick(): Hit | null {
   const hits: Hit[] = [];
   const up = (o: THREE.Object3D | null, key: string) => { while (o && o.userData[key] === undefined) o = o.parent; return o ? o.userData[key] : undefined; };
   const ch = ray.intersectObjects(crew.map(c => c.root), true)[0]; if (ch) hits.push({ d: ch.distance - 0.3, kind: 'char', id: ch.object.userData.char });
+  const vh = ray.intersectObjects(visitMeshes(), true)[0]; if (vh) hits.push({ d: vh.distance - 0.5, kind: 'visit', id: vh.object.userData.visit });
+  const dh = ray.intersectObjects(dropMeshes(), true)[0]; if (dh) hits.push({ d: dh.distance - 0.4, kind: 'beach', tile: dh.object.userData.dropItem });
   const nh = ray.intersectObjects(neighborMeshes(), true)[0]; if (nh) hits.push({ d: nh.distance - 0.2, kind: 'neighbor', id: nh.object.userData.neighbor });
   const bo = boatObject(); const bh = ray.intersectObjects(bo ? [...buildings.map(b => b.group), bo] : buildings.map(b => b.group), true)[0]; if (bh) hits.push({ d: bh.distance, kind: 'building', b: up(bh.object, 'building') });
   const th = pickTree(ray); if (th) hits.push({ d: th.distance, kind: 'tree', tile: th.tree.tile });
@@ -61,7 +65,7 @@ function pick(): Hit | null {
   const gh = ray.intersectObjects(tileProxies, false)[0]; if (gh) hits.push({ d: gh.distance + 0.05, kind: 'tile', tile: gh.object.userData.tile });
   hits.sort((a, b) => a.d - b.d);
   // with a figure selected, tapping "through" it at a job behind it gives the order instead of deselecting
-  if (hits[0]?.kind === 'char' && hits[0].id === selected && hits[1] && hits[1].kind !== 'char' && hits[1].kind !== 'neighbor' && hits[1].kind !== 'tile') return hits[1];
+  if (hits[0]?.kind === 'char' && hits[0].id === selected && hits[1] && hits[1].kind !== 'char' && hits[1].kind !== 'neighbor' && hits[1].kind !== 'visit' && hits[1].kind !== 'tile') return hits[1];
   return hits[0] || null;
 }
 
@@ -88,7 +92,7 @@ export function onTap(x: number, y: number) {
   if (caveActive()) { if (sheetOpen()) { closeSheet(); return; } caveTap(ray); return; }
   // at the pier every tap is about the line: cast, wait, strike
   if (fishingActive()) { if (sheetOpen()) { closeSheet(); return; } fishTap(ray); return; }
-  if (sailingActive()) { if (sheetOpen()) { closeSheet(); return; } sailTap(ray); return; }
+  if (sailingActive()) { if (sheetOpen()) { closeSheet(); return; } const s = ray.intersectObjects(visitMeshes(), true)[0]; if (s?.object.userData.visit === 'fantasma') { visitTap('fantasma'); return; } sailTap(ray); return; }
   if (place) { const g = ray.intersectObjects(tileProxies, false)[0]; if (g) movePlace(g.object.userData.tile); return; }
   if (expandMode) {
     // tapping a plot that is only marked takes it back (materials are returned)
@@ -117,6 +121,7 @@ export function onTap(x: number, y: number) {
   const h = pick();
   if (!h) { select(null); return; }
   if (h.kind === 'char') { select(selected === h.id ? null : h.id!); return; }
+  if (h.kind === 'visit') { visitTap(h.id); return; }
   if (h.kind === 'neighbor') { greet(h.id); return; }
   if (h.kind === 'ruin') { select(null); openRuin(h.k!); return; }
   if (h.kind === 'cave') { mouthTap(); return; }

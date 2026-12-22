@@ -8,6 +8,8 @@ import { growing, tendGrowth } from './forest';
 import { marks, nearestMark } from './marks';
 import { sites } from './expansion';
 import { itemAt } from './beach';
+import { drops } from './weather';
+import { now as sky } from '../render/skyfx';
 import { S, capOf, type ResKey } from './state';
 import { hasPerk, worksAlone } from './growth';
 import LINES from '../data/lines.json';
@@ -96,6 +98,7 @@ function options(c: Crew, here: Tile): Option[] {
     if (c.id === 'brasa' && S.flags.avivado && !hasPerk('brasa', 5)) { const h = buildings.find(b => b.type === 'horno' && isDone(b) && b.jobs.length); if (h) add('avivar', 0.8 * (1 - 0.5 * tired), () => work('avivar', h.tiles[0])); }
     // crates that have been waiting for a while; bottles tell a story, so they are left for the player
     const box = S.beach.items.map(q => tileAt(q.i, q.j)).find(t => { const it = t && itemAt(t); return it && it.kind === 'caja' && performance.now() - it.t0 > 40000; });
+    const branch = drops.find(d => d.kind === 'rama' && !d.y && !crew.some(o => o.job?.tile === d.tile)); if (branch) add('recoger', 0.62 * fit, () => order(c, branch.tile, 'recoger', true) === true);
     if (box && nobody('recoger')) add('recoger', 0.85 * fit, () => work('recoger', box));
   }
 
@@ -112,6 +115,8 @@ function options(c: Crew, here: Tile): Option[] {
     const since = S.time - Math.max(-999, ...[...lastChat].filter(([k]) => k.split('+').some(q => q === c.id || q === mate.id)).map(([, t]) => t));
     if (wait > 90 && since > 50) add('charlar', (0.5 + Math.min(0.35, wait / 600)) * (1 - 0.8 * night), () => startChat(c, mate, key));
   }
+  // rain: whoever does not enjoy it waits by the wall of the house (Brasa, by the furnace)
+  if (sky.rain > 0.5 && c.id !== 'marea' && c.id !== 'musgo') { const b = nearBuilding(c, c.id === 'brasa' ? ['horno', 'casa'] : ['casa', 'almacen', 'taller'], 26), t = b && beside(c, b); if (b && t) add('refugio', c.id === 'brasa' ? 1.1 : 0.6, () => go(c, t, { act: 'refugio', left: 14 + rnd(10), anim: 'idle', dir: faceTo(t, b.group.position.x, b.group.position.z) + Math.PI })); }
   // sit down: by the fire, on a bench, under the Ceibo
   add('sentarse', 0.16 + 0.55 * tired + (night > 0.15 && night < 0.8 ? 0.25 : 0), () => {
     const b = nearBuilding(c, c.id === 'brasa' ? ['horno', 'brasero', 'farol'] : c.id === 'musgo' ? ['ceibo', 'banca', 'macetero', 'casa'] : ['banca', 'brasero', 'farol', 'ceibo', 'casa']);

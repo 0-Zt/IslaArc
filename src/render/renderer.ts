@@ -111,6 +111,7 @@ export interface Gfx {
   ao: 'off' | 'suave' | 'marcada';
   bloom: boolean; vignette: boolean; shadows: boolean; fps: boolean;
   daycycle: boolean;       // the day turns into night and back
+  weather: boolean;        // rain, wind and fog
   sound: boolean;
   vfx: number; vamb: number;   // volumes, 0..100
   bigtext: boolean;        // the interface a bit larger
@@ -118,7 +119,7 @@ export interface Gfx {
   v?: number;
 }
 const GFX_KEY = 'isla-arcilla-gfx';
-export const GFX_DEFAULT: Gfx = { quality: IS_TOUCH ? 'baja' : 'alta', tilt: 0.2, tiltFollow: true, ao: 'off', bloom: true, vignette: true, shadows: true, fps: false, cap60: true, daycycle: true, sound: true, vfx: 80, vamb: 80, bigtext: false, v: 2 };
+export const GFX_DEFAULT: Gfx = { quality: IS_TOUCH ? 'baja' : 'alta', tilt: 0.2, tiltFollow: true, ao: 'off', bloom: true, vignette: true, shadows: true, fps: false, cap60: true, daycycle: true, weather: true, sound: true, vfx: 80, vamb: 80, bigtext: false, v: 2 };
 export const gfx: Gfx = { ...GFX_DEFAULT };
 try {
   const saved = JSON.parse(localStorage.getItem(GFX_KEY) || '{}');
@@ -247,6 +248,12 @@ const TIMES = {
 export type TimeKey = keyof typeof TIMES;
 export let glowMul = 1;
 type Preset = (typeof TIMES)[TimeKey];
+/** How much rain, fog and wind there is, 0..1 (set by skyfx.ts). */
+export const sky = { rain: 0, fog: 0, wind: 0 };
+const sky_ = sky;
+let relightFn: () => void = () => {};
+export const setRelight = (f: () => void) => { relightFn = f; };
+export const relight = () => relightFn();
 const _ca = new THREE.Color(), _cb = new THREE.Color();
 const mixHex = (a: string, b: string, k: number) => '#' + _ca.set(a).lerp(_cb.set(b), k).getHexString();
 let skySig = '';
@@ -270,6 +277,12 @@ export function applyBlend(ka: TimeKey, kb: TimeKey, k: number, azimuth = 35) {
   sun.color.set(mixHex(a.sun[0], b.sun[0], k)); sun.intensity = L(a.sun[1], b.sun[1]); sunEl = L(a.el, b.el); sunAz = azimuth;
   rim.color.set(mixHex(a.rim[0], b.rim[0], k)); rim.intensity = L(a.rim[1], b.rim[1]);
   scene.environmentIntensity = env; glowMul = L(a.glow, b.glow); worldU.wCloud.value = L(a.cloud, b.cloud);
+  /* the weather on top of the hour: rain greys the light, fog closes the distance, wind clears it */
+  const { rain, fog, wind } = sky_, grey = Math.max(rain * 0.75, fog * 0.6), f = scene.fog as THREE.Fog, night = sun.color.b > sun.color.r;
+  sun.intensity *= 1 - 0.52 * rain - 0.5 * fog; hemi.intensity *= 1 - 0.06 * rain + 0.3 * fog;
+  if (grey > 0) { hemi.color.lerp(_ca.set(night ? '#7a8cc8' : '#c4d2e0'), grey * 0.6); f.color.lerp(_ca.set(night ? '#4a5c80' : '#dfe6ea'), Math.min(1, grey * 1.1)); }
+  f.near = 50 - 29 * fog - 14 * rain; f.far = 110 - 52 * fog - 22 * rain;
+  worldU.wCloud.value *= (1 - 0.8 * fog) * (1 - 0.5 * rain) * (1 + 0.25 * wind);
   placeSun();
 }
 export function applyTime(k: TimeKey) { applyBlend(k, k, 0, 100); }

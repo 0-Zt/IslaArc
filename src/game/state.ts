@@ -60,6 +60,8 @@ export interface State {
   selva?: CaveSave;                    // the tangled jungle (v0.21)
   hondo?: CaveSave;                    // the Depths (v0.22): floors change on every visit (seed)
   trade?: { next: number; until: number; offers: { give: Record<string, number>; get: Record<string, number>; done?: boolean }[] };   // the trading boat (v0.22)
+  weather?: { kind: string; until: number; next: number; bow: number };   // the sky (v0.26)
+  visits?: { next: number; last: string };                                  // gull, turtle, falling stars
   xp: Record<string, number>;          // experience of each figure (v0.24); its level comes from it
   auto: Record<string, boolean>;       // false: that figure does not look for work by itself
   done: boolean;

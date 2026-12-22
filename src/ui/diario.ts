@@ -9,6 +9,7 @@ import { INV } from '../game/production';
 import { ITEMS, sizeLabel } from '../game/fishing';
 import { XICON } from './hud';
 import { portrait } from './portraits';
+import CLIMA from '../data/clima.json';
 import { NEIGHBORS, livesHere } from '../game/neighbors';
 import { islandStage, nextStageLevel, STAGES } from '../game/stage';
 import { figProgress, lookOf, perkOf, worksAlone, setWorksAlone, MAX_LEVEL } from '../game/growth';
@@ -181,6 +182,8 @@ function mar() {
     }
     h += '</div>';
   }
+  const vis = CLIMA.seen, saw = vis.filter(q => S.flags['vio_' + q.id]).length;
+  h += `<div class="mtier"><b>Cielo y visitas</b><small>${saw}/${vis.length}${S.flags.cieloCompleto ? ' · completa' : ' · completarla da +6 ★'}</small></div><div class="mgrid">` + vis.map(q => { const c = S.flags['vio_' + q.id]; return `<div class="mcell${c ? ' got' : ''}"><img class="pix${c ? '' : ' sil'}" src="${XICON[q.id]}" alt=""><b>${c ? q.name : '???'}</b><small>${q.hint}</small></div>`; }).join('') + '</div>';
   if (S.flags.cuevaEntro) {
     const got = RELICS.filter(r => S.cave?.relics?.includes(r.id));
     h += `<div class="mtier"><b>Reliquias de la cueva</b><small>${got.length}/${RELICS.length} · tras paredes huecas</small></div><div class="mgrid">`;

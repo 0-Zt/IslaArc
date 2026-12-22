@@ -6,6 +6,7 @@ import { makesThings, jobInfo, jobSeconds } from '../game/production';
 import { crew, select, selected, blockedBy, type Crew } from '../game/crew';
 import { sites, expandMode, hitsFor } from '../game/expansion';
 import { marks } from '../game/marks';
+import { speeches, visitTap } from '../game/visits';
 import { neighbors, greet } from '../game/neighbors';
 import { worksAlone } from '../game/growth';
 import { S, DATA, afford } from '../game/state';
@@ -103,6 +104,7 @@ export function tickLabels() {
     }
   }
 
+  for (const s of speeches) if (camera.zoom > 0.6) show(s.key, s.at, `<span>${s.text}</span>`, 'say', s.text, () => visitTap('tortuga'));
   for (const n of neighbors) if (n.say && camera.zoom > 0.6) { const at = _v.copy(n.body.root.position); at.y += 0.75; show(n, at.clone(), `<span>${n.say.text}</span>`, 'say', `${n.def.name}: ${n.say.text}`, () => greet(n.def.id)); }
 
   for (const c of crew) {

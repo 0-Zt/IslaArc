@@ -16,6 +16,9 @@ import { nightK } from './render/daynight';
 import { tickDay, refreshDay, phaseName, minutesToNight, isNight, waitForNight, waitingNight } from './render/daynight';
 import { tickNeighbors, clearNeighbors, neighbors, greet, NEIGHBORS } from './game/neighbors';
 import { islandStage, STAGES } from './game/stage';
+import { tickSky } from './render/skyfx';
+import { tickWeather, tickDrops, clearDrops, restoreWeather, startWeather, weather, WEATHER_NAME, drops } from './game/weather';
+import { tickVisits, clearVisits, startVisit, visitTap, visitState } from './game/visits';
 import { tickLife, clearLife, speak } from './game/life';
 import { seedXp, addXp, figLevel, figProgress, lookOf, perkOf } from './game/growth';
 import { S, setState, freshState, loadSave, save, hasSave, clearSave, DATA } from './game/state';
@@ -67,7 +70,7 @@ function newGame(state: typeof S | null) {
   clearCrew(); clearBuildings(); clearForest(); clearLabels();
   while (worldGroup.children.length) worldGroup.remove(worldGroup.children[0]);
   clearTrees();
-  clearLife(); clearNeighbors();
+  clearLife(); clearNeighbors(); clearVisits(); clearDrops();
   setState(state || freshState());
   grownUp = seedXp();        // older saves: the team already has experience
   setMap(S.map);
@@ -107,7 +110,7 @@ function newGame(state: typeof S | null) {
   camera.position.set(start.wx + 18, 18, start.wz + 18);
   camera.zoom = innerWidth < innerHeight ? 0.85 : 1.35;
   camera.updateProjectionMatrix(); controls.update(); placeSun();
-  refreshDay();
+  refreshDay(); restoreWeather();
   checkGoals(true); checkAchievements(true); fillBoard();   // older saves: recount the route and achievements quietly
   refreshHUD();
 }
@@ -186,8 +189,8 @@ on('mareaJoins', () => {
 });
 
 $('clock').addEventListener('click', () => {
-  const m = Math.max(1, Math.round(minutesToNight()));
-  toast(isNight() ? `${phaseName()}: algunas cosas solo pasan de noche` : `${phaseName()} · la noche llega en ${m === 1 ? 'un minuto' : `unos ${m} minutos`}`);
+  const m = Math.max(1, Math.round(minutesToNight())), sky = weather() === 'claro' ? '' : `${WEATHER_NAME[weather()]} · `;
+  toast(isNight() ? `${sky}${phaseName()}: algunas cosas solo pasan de noche` : `${sky}${phaseName()} · la noche llega en ${m === 1 ? 'un minuto' : `unos ${m} minutos`}`);
 });
 /* the title: the island turns slowly behind the logo; the figures you have wave from below */
 function fillTitle() {
@@ -246,6 +249,12 @@ function focusTarget(): THREE.Vector3 | null {
   for (const c of crew) { const d = c.root.position.distanceTo(controls.target); if (d < bd) { bd = d; best = c.root; } }
   return best && bd < 9 / camera.zoom ? _f.copy(best.position) : null;
 }
+/** Weather and visits: they go on while at sea, and stop inside a cave or on another island. */
+function tickOutdoors(dt: number, T: number) {
+  const away = caveActive() || !!zoneId(), on_ = running && !away;
+  tickWeather(dt, on_); tickSky(dt, T, away); tickDrops(dt, T);
+  if (!away) tickVisits(dt, T, on_, !!place || sailingActive() || !!fishState() || sheetOpen(), controls.target);
+}
 let fpsAcc = 0, fpsFrames = 0;
 
 /* keep the camera over the island */
@@ -268,6 +277,7 @@ function frame(now: number) {
   if (running) { tickDay(dt); S.time += dt; saveAcc += dt; if (saveAcc > DATA.BALANCE.saveEverySeconds) { saveAcc = 0; persist(); } }
   tickLife(dt, running && !caveActive());
   if (running && !caveActive()) tickNeighbors(dt, T);
+  tickOutdoors(dt, T);
   updateCrew(dt, T);
   tickTrees(dt, T, t => onTreeFallen(t, T));
   tickForest(T);
@@ -310,10 +320,10 @@ if (location.hash === '#debug') {
     get S() { return S; }, crew, buildings, trees, rocks, ancients, get mound() { return mound; }, grove: () => grove,
     renderer, camera, controls, order, tileAt, landTiles, checkGoals, pixelRatio,
     drawCalls: () => ({ terrain: terrainDrawCalls(), trees: treeDrawCalls(), frame: renderer.info.render.calls }),
-    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); tickLife(0.05, running && !caveActive()); if (running && !caveActive()) tickNeighbors(0.05, T); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
+    step: (n: number) => { for (let k = 0; k < n; k++) { T += 0.05; S.time += 0.05; if (running) tickDay(0.05); tickLife(0.05, running && !caveActive()); if (running && !caveActive()) tickNeighbors(0.05, T); tickOutdoors(0.05, T); updateCrew(0.05, T); tickTrees(0.05, T, t => onTreeFallen(t, T)); tickForest(T); tickRuins(0.05); tickBeach(T); tickGrove(0.05, T); tickRocks(0.05, T); tickBuildings(0.05); tickFishing(0.05, T); tickRaft(0.05, T); tickCaveMouth(0.05, T); tickCave(0.05, T); tickTrader(0.05, T); tickParticles(0.05); tickLeaves(0.05); } refreshHUD(); },
     screen: (x: number, y: number, z: number) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); const v = camera.position.clone().set(x, y, z).project(camera); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; },
     scene, sites, marks, refreshDay, ruinCenter: () => ruinCenter, fillBoard, spawnCrew, rebuildBrazier, lightFlame, buildHit, openFlame, lockPixelRatio, benchRender, setGfx, sun, updateCrew, tickTrees, tickLabelsFn: tickLabels, growing, forestStats, onTap, debugPick, tickLabels, startPlace, movePlace, confirmPlace, smelt, footprint, footprintValid, openSheet, cheer, select, pointerTarget, sheetOpen, isNight, startSite, startInvention, ruinSlots, persist, cancelFly, startSailing, fishHere, goBack, sailState, DEEP, sailTo: (x: number, z: number) => { const r = new THREE.Raycaster(); r.ray.origin.set(x, 5, z); r.ray.direction.set(0, -1, 0); return sailTap(r); }, startFishing, stopFishing, castAt, fishState, useBait, fishShadows, bestShadow, waitForNight, waitingNight, startUpgrade, levelOf, capOf, nextGoal: () => GOALS[S.goal]?.id || null, achs: () => S.ach,
-    neighbors, greet, NEIGHBORS, islandStage, addStars, addXp, figLevel, figProgress, speak, regrow, makeFigure, animFigure,
+    startWeather, weather, startVisit, visitTap, visitState, drops, neighbors, greet, NEIGHBORS, islandStage, addStars, addXp, figLevel, figProgress, speak, regrow, makeFigure, animFigure,
     enterCave, exitCave, caveAct, caveState, caveDebugFloor, tapCell, caveStepDir, caveFace, caveHold, caveActive, mouthTap, blowShell, switchLeader, enterZone, zoneId, battleState, battleChoose, battleMoves, archTap, ardSave, caveWarp, hondoSave, caveDebugMap, trade, offers, traderHere, chapterCard, banner, toast, mouth: () => mouth && { i: mouth.tile.i, j: mouth.tile.j, open: mouth.open, x: mouth.tile.wx, z: mouth.tile.wz },
   };
 }

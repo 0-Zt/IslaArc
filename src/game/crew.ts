@@ -155,7 +155,7 @@ function arrive(c: Crew) {
   const j = c.job;
   if (!j || j.kind === 'walk') { c.job = null; setAnim(c, 'idle'); emit('changed'); return; }
   const p = c.root.position;
-  if (j.kind === 'recoger') { collectAt(j.tile, c); stop(c); return; }
+  if (j.kind === 'recoger') { collectAt(j.tile, c); emit('pickAt', j.tile, c); stop(c); return; }
   if (j.kind === 'pescar') { setTool(c, 'pescar'); setAnim(c, 'fish'); emit('fishArrive', c); emit('changed'); return; }
   if ((j.kind === 'build' || j.kind === 'avivar') && j.tile.building) { const bt = j.tile.building.tiles as Tile[]; const n = bt.reduce((a, q) => Math.hypot(q.wx - p.x, q.wz - p.z) < Math.hypot(a.wx - p.x, a.wz - p.z) ? q : a, bt[0]); c.dir = Math.atan2(n.wx - p.x, n.wz - p.z); }
   else if (j.kind !== 'sand' && j.kind !== 'soil' && j.kind !== 'path') c.dir = Math.atan2(j.tile.wx - p.x, j.tile.wz - p.z);
@@ -172,7 +172,7 @@ function stop(c: Crew) {
   if (!still || order(c, l.tile, l.kind) !== true) { c.last = undefined; idle(c); }
 }
 
-const LIFE_TEXT: Record<string, string> = { pasear: 'Paseando', charlar: 'Conversando', sentarse: 'Descansando', dormir: 'Durmiendo', mar: 'Mirando el mar', cuidar: 'Cuidando los retoños', celebrar: 'Celebrando' };
+const LIFE_TEXT: Record<string, string> = { pasear: 'Paseando', charlar: 'Conversando', sentarse: 'Descansando', dormir: 'Durmiendo', mar: 'Mirando el mar', refugio: 'Esperando que pare la lluvia', cuidar: 'Cuidando los retoños', celebrar: 'Celebrando' };
 export function statusOf(c: Crew) {
   if (c.life) return LIFE_TEXT[c.life.act] || 'Paseando';
   if (c.path.length) return 'Caminando';

@@ -1,6 +1,6 @@
 # Propuesta: la isla viva
 
-Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; las propuestas 1 y 2 están hechas en la v0.24, y la 3 y los dos primeros vecinos de la 4, en la v0.25. Lo demás espera decisión.
+Revisión del juego en la v0.22 y propuestas ordenadas (22 de diciembre de 2026). Lo gráfico de la primera parte ya está hecho en la v0.23; las propuestas 1 y 2 están hechas en la v0.24, y la 3 y los dos primeros vecinos de la 4, en la v0.25, y la 5 en la v0.26. Lo demás espera decisión.
 
 ## Lo que encontró la revisión
 
@@ -61,7 +61,7 @@ Personajes pequeños con una sola tarea clara, movidos por la misma IA. Llegan c
 | La luciérnaga farolera | Enciende los faroles al anochecer | Cuatro faroles |
 | Gallinas de barro | Pasean, huyen y dejan arcilla | Corral |
 
-## 5. Cosas que pasan
+## 5. Cosas que pasan (hecho, v0.26)
 
 - **Clima:** lluvia que hace crecer el bosque, niebla que trae al barco fantasma, viento fuerte que bota ramas.
 - **Visitas y pequeños problemas:** una gaviota ladrona, un vecino perdido, una noche de estrellas fugaces.
@@ -80,5 +80,5 @@ Personajes pequeños con una sola tarea clara, movidos por la misma IA. Llegan c
 | --- | --- | --- |
 | v0.24 (hecho) | Figuras que crecen y con vida propia (1 y 2) | Es lo que más cambia el juego y la base de los vecinos |
 | v0.25 (hecho) | Isla que crece y los dos primeros vecinos (3 y 4) | Usa la IA ya probada |
-| v0.26 | Clima y eventos (5) | Da motivos para volver |
+| v0.26 (hecho) | Clima y eventos (5) | Da motivos para volver |
 | v0.27 | El origen, capítulo 14 | Llega con figuras que ya crecieron contigo |

@@ -1,0 +1,22 @@
+{
+  "firstAfter": 100, "gap": [170, 290],
+  "kinds": {
+    "lluvia": { "weight": 3, "seconds": [80, 120], "start": "Empieza a llover: los retoños crecen al doble.", "end": "Deja de llover." },
+    "viento": { "weight": 2, "seconds": [70, 100], "start": "Se levanta viento: puede botar ramas.", "end": "El viento se calma." },
+    "niebla": { "weight": 2, "seconds": [90, 130], "start": "Entra niebla desde el mar.", "end": "La niebla se levanta." }
+  },
+  "visits": { "firstAfter": 60, "gap": [150, 260] },
+  "lines": {
+    "lluvia": { "arci": ["¡Me estoy ablandando!", "La lluvia deja huellas en mí."], "musgo": ["¡Por fin!", "Beban, beban."], "brasa": ["¡Pssst! ¡Ay!", "Una gota más y me voy."], "marea": ["¡A bailar!", "El mar vino a visitarnos."] },
+    "viento": { "arci": ["¡Mi sombrero! Ah, no tengo."], "musgo": ["Se me vuelan las hojas."], "brasa": ["¡Sopla más, sopla más!"], "marea": ["Huele a otra isla."] },
+    "niebla": { "arci": ["¿Dónde quedó la casa?"], "musgo": ["Los árboles susurran."], "brasa": ["Síganme, yo alumbro."], "marea": ["Algo navega ahí adentro."] },
+    "arco": ["¡Miren, un arcoíris!", "¿Quién lo pintó?"],
+    "estrellas": ["¡Pide un deseo!", "¡Se cae el cielo!"]
+  },
+  "seen": [
+    { "id": "lluvia", "name": "Lluvia", "hint": "Un día gris" }, { "id": "arco", "name": "Arcoíris", "hint": "Después de la lluvia, de día" },
+    { "id": "viento", "name": "Ventarrón", "hint": "Cuando vuelan hojas" }, { "id": "niebla", "name": "Niebla", "hint": "Entra desde el mar" },
+    { "id": "gaviota", "name": "Gaviota ladrona", "hint": "Algo brilla en su pico" }, { "id": "tortuga", "name": "Tortuga perdida", "hint": "Busca el mar" },
+    { "id": "estrellas", "name": "Estrellas", "hint": "Una noche despejada" }, { "id": "fantasma", "name": "Barco sin luces", "hint": "Noche con niebla" }
+  ]
+}
