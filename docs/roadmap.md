@@ -344,7 +344,7 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
-- **Hierba alta en la isla principal**, un modelo de verdad para el faro que se ve desde el mar, revisar la dificultad del gólem.
+- **Hierba alta en la isla principal** y revisar la dificultad del gólem.
 - **Siguiente:** capítulo 15, La ciudad de arcilla (v0.28), y capítulo 16, El horno del mundo, con el final (v0.29). La historia aprobada está en docs/vision.md.
 
 ## Decisiones tomadas
