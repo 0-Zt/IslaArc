@@ -13,3 +13,5 @@ python3 pruebas/clima.py   # lluvia, viento, niebla, visitas y 25 minutos sin to
 ```
 
 Imprimen lo que pasó y, al final, la lista de errores (`[]` si no hubo). Con `JUEGO=http://…` se prueba otra copia.
+
+- `capitulo14.py`: el capítulo 14 completo, del barco al mirador, con recargas en medio (usa `JUEGO` y `SALIDA`).

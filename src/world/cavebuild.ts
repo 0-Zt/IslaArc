@@ -14,6 +14,7 @@ export const FARO_X = 600, FARO_Z = 0;       // the lighthouse island, another p
 export const ARD_X = 600, ARD_Z = 320;       // the burning island (v0.20)
 export const SEL_X = 300, SEL_Z = 640;       // the tangled jungle (v0.21)
 export const HON_X = 600, HON_Z = 640;       // the Depths (v0.22)
+export const BAR_X = 300, BAR_Z = 960;       // the ship without lights (v0.27)
 
 /* grass that sways in the wind: a Lambert material whose vertices lean more the higher they are */
 export const SWAY = { uniforms: { uTime: { value: 0 } } };
@@ -113,7 +114,8 @@ export interface FloorView {
   buds: Map<string, { bud: THREE.Group; wet: THREE.Group; pad: THREE.Group }>; plants: Map<string, { g: THREE.Group; head: THREE.Group; jaw: THREE.Group }>;
   heart: { orb: THREE.Mesh; glow: THREE.Mesh } | null;
   /* the Depths (v0.22) */
-  bigRock: THREE.Group | null; alfDoor: { hands: THREE.Mesh[]; fifth: THREE.Mesh; seam: THREE.Mesh } | null;
+  bigRock: THREE.Group | null; alfDoor: { hands: THREE.Mesh[]; fifth: THREE.Mesh; seam: THREE.Mesh; leaves: THREE.Group[]; beyond: THREE.Mesh } | null;
+  voice: THREE.Group | null; fog: THREE.Mesh[]; bell: THREE.Group | null;   // the ship and the lookout (v0.27)
   marks: Map<string, { glow: THREE.Mesh; who: string }>;
 }
 /** Extra things a floor may need to know: how deep it is (the Depths tint the rock), and which
@@ -128,7 +130,9 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   const at = (x: number, z: number) => (map[z] && map[z][x]) || (theme === 'isla' || theme === 'volcan' || theme === 'selva' ? 'w' : '#');
   const root = new THREE.Group(); root.position.set(ox, 0, oz);
   const isla = theme === 'isla', torre = theme === 'torre', volcan = theme === 'volcan', selva = theme === 'selva', outdoor = isla || volcan || selva;
-  const v: FloorView = { root, boulders: new Map(), braziers: new Map(), statues: new Map(), doors: new Map(), gates: new Map(), plates: new Map(), crystals: new Map(), veins: new Map(), chests: new Map(), rubble: new Map(), pits: new Map(), lava: new Map(), altar: null, shell: null, golem: null, embers: [], lavaLights: [], cracked: new Map(), relic: null, vines: new Map(), ferns: new Map(), chasms: new Map(), obsidian: new Map(), gift: null, pieces: new Map(), lamp: null, flows: new Map(), geysers: new Map(), chimneys: new Map(), forge: null, foes: new Map(), springs: [], crater: null, buds: new Map(), plants: new Map(), heart: null, bigRock: null, alfDoor: null, marks: new Map() };
+  const v: FloorView = { voice: null, fog: [], bell: null, root, boulders: new Map(), braziers: new Map(), statues: new Map(), doors: new Map(), gates: new Map(), plates: new Map(), crystals: new Map(), veins: new Map(), chests: new Map(), rubble: new Map(), pits: new Map(), lava: new Map(), altar: null, shell: null, golem: null, embers: [], lavaLights: [], cracked: new Map(), relic: null, vines: new Map(), ferns: new Map(), chasms: new Map(), obsidian: new Map(), gift: null, pieces: new Map(), lamp: null, flows: new Map(), geysers: new Map(), chimneys: new Map(), forge: null, foes: new Map(), springs: [], crater: null, buds: new Map(), plants: new Map(), heart: null, bigRock: null, alfDoor: null, marks: new Map() };
+  
+  const barco = theme === 'barco', mirador = theme === 'mirador';
   const S = P(); const glowParts: Record<string, L> = {};
   const addGlow = (k: keyof typeof GLOW, g: THREE.BufferGeometry) => { (glowParts[k] = glowParts[k] || []).push(g); };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; };
@@ -176,6 +180,9 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   const springGeo: THREE.BufferGeometry[] = [], poolGeo: THREE.BufferGeometry[] = [];
   for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) {
     const c = at(x, z), cx = x + 0.5, cz = z + 0.5;
+    if (barco) { shipCell(S, at, x, z, cx, cz); continue; }
+    if (mirador && (c === '|' || c === '$')) { lookoutRail(S, x, cx, cz, c === '$'); continue; }
+    if (mirador && z === 0) continue;   // open air: the city is below
     if (selva) {
       // the jungle: big trees everywhere, a green river, mud paths, overgrown ruins
       const nearLand = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]].some(([a, b]) => land(at(x + a, z + b)) && at(x + a, z + b) !== 'f');
@@ -297,6 +304,8 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (at(x + a, z + b) === 'w') vbox(S.thatch, cx + a * 0.47, -0.06, cz + b * 0.47, a ? 0.08 : 1, 0.06, b ? 0.08 : 1, '#f4fbff');
       continue;
     }
+    // the frame of the sealed door stands where the rock was cut away, with the way through behind it
+    if (isWall(c) && [-1, 0, 1].some(a => at(x + a, z) === '{' || at(x + a, z + 1) === '{')) { vbox(S.stone, cx, -0.15, cz, 1, 0.3, 1, '#262c3c'); continue; }
     if (isWall(c)) {
       const nearOpen = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]].some(([a, b]) => !isWall(at(x + a, z + b)));
       if (!nearOpen) { vbox(S.stone, cx, 0.45, cz, 1.0, 0.9, 1.0, DEEP); continue; }
@@ -336,7 +345,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       if (H(x, z, 50) < 0.25) v.embers.push(new THREE.Vector3(ox + cx, -0.1, oz + cz));
       continue;
     }
-    if (c === '=') {
+    if (c === '=' || c === 'i') {
       // a crack in the floor that goes down forever, with broken edges; a bridge appears once built
       const g = new THREE.Group(); g.position.set(cx, 0, cz);
       const pp = P(); vbox(pp.stone, 0, -1.2, 0, 1, 2, 1, '#050404');
@@ -346,7 +355,9 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       const plank = new THREE.Group(), pk = P();
       for (let k = 0; k < 6; k++) { const t = -0.42 + k * 0.17; if (alongX) vbox(pk.plank, t, 0.03, 0, 0.14, 0.06, 0.78, k % 2 ? '#a8763a' : '#9a6a32'); else vbox(pk.plank, 0, 0.03, t, 0.78, 0.06, 0.14, k % 2 ? '#a8763a' : '#9a6a32'); }
       for (const sd of [-1, 1]) { if (alongX) vbox(pk.bark, 0, 0.12, sd * 0.4, 1.1, 0.03, 0.03, '#c8a870'); else vbox(pk.bark, sd * 0.4, 0.12, 0, 0.03, 0.03, 1.1, '#c8a870'); }
-      merge(pk, plank); plank.visible = false; g.add(plank);
+      if (c === 'i') for (let k = 0; k < 5; k++) { const t = -0.4 + k * 0.2, m = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.15 : 0.8, 0.05, alongX ? 0.8 : 0.15), MIST_MAT); m.position.set(alongX ? t : 0, 0.02, alongX ? 0 : t); plank.add(m); addGlow('crystalDim', box(0.05, 0.05, 0.05, cx + (H(x, z, k + 700) - 0.5) * 0.8, 0.06 + H(x, z, k + 705) * 0.3, cz + (H(x, z, k + 710) - 0.5) * 0.8)); }
+      else merge(pk, plank);
+      plank.visible = false; g.add(plank);
       const rootB = new THREE.Group(), rk = P();
       for (let k = 0; k < 5; k++) { const o = (k - 2) * 0.15, y = 0.02 + (k % 2) * 0.04; if (alongX) vbox(rk.bark, 0, y, o, 1.15, 0.08, 0.1, k % 2 ? '#6a4a2a' : '#5a3e24'); else vbox(rk.bark, o, y, 0, 0.1, 0.08, 1.15, k % 2 ? '#6a4a2a' : '#5a3e24'); }
       for (let k = 0; k < 4; k++) vbox(rk.thatch, (H(x, z, k + 130) - 0.5) * 0.7, 0.09, (H(x, z, k + 133) - 0.5) * 0.7, 0.12, 0.04, 0.1, '#6fb04a');
@@ -423,7 +434,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       vbox(S.bark, cx, 0.35, cz, 0.08, 0.7, 0.08, '#6a4a2a'); vbox(S.plank, cx, 0.62, cz + 0.05, 0.62, 0.32, 0.06, '#b08850');
       for (let k = 0; k < 2; k++) vbox(S.plank, cx, 0.56 + k * 0.12, cz + 0.085, 0.42 - k * 0.12, 0.03, 0.01, '#5a3e24');
     }
-    if (c === 'S' && !isla && !torre && !volcan && !selva || c === 'S' && torre) {
+    if (c === 'S' && !isla && !torre && !volcan && !selva && !barco || c === 'S' && torre) {
       for (let k = 0; k < 3; k++) vbox(S.stone, cx, 0.05 + k * 0.1, cz + 0.2 + k * 0.1, 0.8, 0.1, 0.25, '#6a5c50');
       const d = lightDecal(1.6, '#fff0c8'); d.position.set(cx, 0.02, cz); root.add(d);
     }
@@ -445,7 +456,10 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       vbox(S.stone, cx, 0.2, cz, 0.7, 0.4, 0.7, '#5a4e44'); vbox(S.stone, cx, 0.45, cz, 0.5, 0.1, 0.5, '#6a5c50');
       const orb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.24), GLOW.orb); orb.position.set(cx, 0.65, cz); root.add(orb); v.altar = { orb };
     }
-    if (c === 'L' && !isla) {   // the burning island and the caves: stone tablets
+    if (c === 'L' && barco) {
+      // the log book, open on a small table
+      vbox(S.plank, cx, 0.24, cz, 0.62, 0.48, 0.5, '#4e4458'); vbox(S.plank, cx, 0.5, cz, 0.74, 0.06, 0.6, '#665a72'); vbox(S.thatch, cx - 0.12, 0.55, cz, 0.22, 0.04, 0.32, '#e8e4d8'); vbox(S.thatch, cx + 0.12, 0.55, cz, 0.22, 0.04, 0.32, '#f4f0e4'); for (let k = 0; k < 3; k++) vbox(S.thatch, cx + 0.12, 0.575, cz - 0.08 + k * 0.08, 0.14, 0.006, 0.02, '#6a6478');
+    } else if (c === 'L' && !isla) {   // the burning island and the caves: stone tablets
       vbox(S.stone, cx, 0.45, cz, 0.6, 0.9, 0.16, '#6a5e52'); vbox(S.stone, cx, 0.92, cz, 0.66, 0.08, 0.2, '#5a4e44');
       for (let k = 0; k < 4; k++) vbox(S.stone, cx - 0.05 + (k % 2) * 0.1, 0.25 + k * 0.15, cz + 0.085, 0.36 - (k % 2) * 0.12, 0.03, 0.01, '#3a322c');
     }
@@ -456,6 +470,8 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     const mx = x + 0.5 + (H(x, z, k + 60) - 0.5) * 0.6, mz = z + 0.5 + (H(x, z, k + 63) - 0.5) * 0.6, h = 0.06 + H(x, z, k) * 0.1;
     vbox(S.thatch, mx, h / 2, mz, 0.03, h, 0.03, '#d8d0c0'); addGlow(k % 2 ? 'mush' : 'mush2', box(0.12, 0.05, 0.12, mx, h + 0.02, mz));
   }
+  if (barco) shipBody(S, root, v, W, Hh);
+  if (mirador) cityBelow(root, v, W);
   if (volcan && Hh > 12) volcanoBackdrop(S, addGlow, box, W, v, ox, oz);
   merge(S, root);
   for (const [k, list] of Object.entries(glowParts)) { const m = new THREE.Mesh(mergeGeometries(list), (GLOW as any)[k]); root.add(m); }
@@ -470,7 +486,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     const G = new THREE.Group(); G.position.set(cx, 0, cz);
     const pp = P();
     switch (c) {
-      case 'B': {
+      case 'B': if (barco) { crate(pp, 0, 0.36, 0, 0.8); merge(pp, G); root.add(G); v.boulders.set(key, G); break; } else {
         vbox(pp.stone, 0, 0.36, 0, 0.78, 0.66, 0.78, '#7a6a5c'); vbox(pp.stone, 0, 0.36, 0, 0.9, 0.5, 0.6, '#72645a'); vbox(pp.stone, 0, 0.36, 0, 0.6, 0.5, 0.9, '#6e6056');
         vbox(pp.stone, 0, 0.72, 0, 0.5, 0.12, 0.5, '#8a7a6a'); vbox(pp.stone, 0.18, 0.5, 0.36, 0.2, 0.08, 0.04, '#4a3f36');
         merge(pp, G); root.add(G); v.boulders.set(key, G); break;
@@ -479,7 +495,12 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
         for (let k = 0; k < 7; k++) vbox(pp.stone, (H(x, z, k + 70) - 0.5) * 0.7, 0.1 + (k > 4 ? 0.18 : 0), (H(x, z, k + 73) - 0.5) * 0.7, 0.22 + H(x, z, k) * 0.15, 0.2, 0.22 + H(x, z, k + 1) * 0.15, pick(['#7a6a5c', '#6a5c50', '#5a4e44'], x, z, k));
         merge(pp, G); root.add(G); v.rubble.set(key, G); break;
       }
-      case 't': {
+      case 't': if (barco) {
+        // a ship's lantern on a post
+        vbox(pp.bark, 0, 0.5, 0, 0.12, 1.0, 0.12, '#4a4258'); vbox(pp.bark, 0, 1.03, 0, 0.36, 0.06, 0.36, '#3a3648'); for (const [a, b] of [[-0.14, -0.14], [0.14, -0.14], [-0.14, 0.14], [0.14, 0.14]]) vbox(pp.bark, a, 1.25, b, 0.04, 0.4, 0.04, '#3a3648'); vbox(pp.bark, 0, 1.48, 0, 0.4, 0.07, 0.4, '#3a3648'); vbox(pp.bark, 0, 1.55, 0, 0.18, 0.08, 0.18, '#3a3648');
+        merge(pp, G); const flame = new THREE.Group(); flame.position.y = 1.12; const f1 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), GLOW.flame); f1.position.y = 0.1; flame.add(f1); const f2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.18, 0.09), GLOW.flameCore); f2.position.y = 0.17; flame.add(f2); flame.visible = false; G.add(flame);
+        const decal = lightDecal(4); decal.position.set(0, 0.03, 0); decal.visible = false; G.add(decal); root.add(G); v.braziers.set(key, { flame, decal, light: null, pos: new THREE.Vector3(ox + cx, 1.3, oz + cz) }); break;
+      } else {
         vbox(pp.stone, 0, 0.2, 0, 0.5, 0.4, 0.5, '#5a4e44'); vbox(pp.stone, 0, 0.47, 0, 0.66, 0.14, 0.66, '#6a5c50'); vbox(pp.stone, 0, 0.56, 0, 0.5, 0.06, 0.5, '#1a1410');
         merge(pp, G);
         const flame = new THREE.Group(); flame.position.y = 0.62;
@@ -560,22 +581,26 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
         merge(rp, rk); G.add(rk); root.add(G); v.bigRock = rk; break;
       }
       case '{': {
-        // the sealed door of the Alfareros: a slab of dark stone three cells wide, four figures carved
-        // with open hands, a fifth hand-shaped hollow in the middle
-        vbox(pp.stone, 0, 1.5, -0.1, 3.2, 3.0, 0.5, '#2e3446'); vbox(pp.stone, 0, 3.08, -0.1, 3.5, 0.2, 0.6, '#262c3c');
+        // the sealed door of the Alfareros: two leaves of dark stone, four figures carved with open
+        // hands, a fifth hand-shaped hollow in the middle; behind them, warm light
+        vbox(pp.stone, 0, 3.08, -0.1, 3.5, 0.2, 0.6, '#262c3c');
         for (const sx of [-1.7, 1.7]) vbox(pp.stone, sx, 1.55, -0.05, 0.3, 3.1, 0.6, '#262c3c');
-        for (let k = 0; k < 4; k++) {
-          const fx = -1.1 + k * 0.73;
-          vbox(pp.stone, fx, 1.35, 0.16, 0.36, 0.6, 0.04, '#3a4256'); vbox(pp.stone, fx, 1.82, 0.16, 0.26, 0.24, 0.04, '#3e465a');
-          vbox(pp.stone, fx, 2.18, 0.16, 0.34, 0.12, 0.04, '#3a4256');
-        }
-        vbox(pp.stone, 0, 1.5, 0.16, 0.04, 2.9, 0.02, '#141824');
         merge(pp, G);
-        const hands: THREE.Mesh[] = [];
-        for (let k = 0; k < 4; k++) { const hm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.18, 0.2, 0.26) })); hm.position.set(-1.1 + k * 0.73, 2.18 + 0.2, 0.19); G.add(hm); hands.push(hm); }
-        const fifth = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 0.11, 0.14) })); fifth.position.set(0, 0.95, 0.19); G.add(fifth);
-        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.9, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 0.09, 0.12) })); seam.position.set(0, 1.5, 0.18); G.add(seam);
-        root.add(G); v.alfDoor = { hands, fifth, seam }; break;
+        const hands: THREE.Mesh[] = [], leaves: THREE.Group[] = [];
+        const beyond = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.75, 0.05), new THREE.MeshBasicMaterial({ color: '#000' })); beyond.position.set(0, 0.88, -0.9); { const d = lightDecal(4.2, '#ffd090'); d.position.set(0, -0.82, 1.7); beyond.add(d); } beyond.visible = false; G.add(beyond);
+        for (const side of [-1, 1]) {
+          const leaf = new THREE.Group(), lp = P(); leaf.position.set(side * 1.58, 0, -0.1); G.add(leaf); leaves.push(leaf);
+          vbox(lp.stone, -side * 0.79, 1.5, 0, 1.57, 2.96, 0.4, '#2e3446');
+          for (const k of side < 0 ? [0, 1] : [2, 3]) {
+            const fx = -1.1 + k * 0.73 - side * 1.58;
+            vbox(lp.stone, fx, 1.35, 0.21, 0.36, 0.6, 0.04, '#3a4256'); vbox(lp.stone, fx, 1.82, 0.21, 0.26, 0.24, 0.04, '#3e465a'); vbox(lp.stone, fx, 2.18, 0.21, 0.34, 0.12, 0.04, '#3a4256');
+            const hm = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.18, 0.2, 0.26) })); hm.position.set(fx, 2.38, 0.24); leaf.add(hm); hands.push(hm);
+          }
+          merge(lp, leaf);
+        }
+        const fifth = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.34, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.1, 0.11, 0.14) })); fifth.position.set(0, 0.95, 0.14); G.add(fifth);
+        const seam = new THREE.Mesh(new THREE.BoxGeometry(0.03, 2.9, 0.02), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.08, 0.09, 0.12) })); seam.position.set(0, 1.5, 0.12); G.add(seam);
+        root.add(G); v.alfDoor = { hands, fifth, seam, leaves, beyond }; break;
       }
       case 'k': {
         // a pedestal with a hand pressed into the clay: of earth, of leaves, of embers, of water
@@ -625,6 +650,21 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
         for (const [a, b, w2, h2] of [[-0.12, 0.6, 0.05, 0.4], [0.05, 0.42, 0.34, 0.04]]) for (const f of [1, -1]) vbox(pp.stone, f * 0.495, b, a, 0.01, h2, w2, '#1e1a22');
         for (let k = 0; k < 4; k++) vbox(pp.stone, (H(x, z, k + 100) - 0.5) * 0.8, 0.04, (H(x, z, k + 103) - 0.5) * 0.8, 0.1, 0.08, 0.1, '#6a6070');
         merge(pp, G); root.add(G); v.cracked.set(key, G); break;
+      }
+      case 'r': {
+        // old bars set in the rock: too narrow for anyone made of ordinary clay
+        const alongX = !isWall(at(x - 1, z)) || !isWall(at(x + 1, z));
+        for (let k = 0; k < 4; k++) { const t = -0.36 + k * 0.24; vbox(pp.bark, alongX ? 0 : t, 0.7, alongX ? t : 0, 0.07, 1.4, 0.07, '#5a5e6e'); }
+        for (const y of [0.35, 1.2]) vbox(pp.bark, 0, y, 0, alongX ? 0.06 : 0.96, 0.07, alongX ? 0.96 : 0.06, '#6e7284');
+        merge(pp, G); root.add(G); break;
+      }
+      case '&': {
+        // the lamp on its table, with a voice inside
+        vbox(pp.plank, 0, 0.25, 0, 0.7, 0.5, 0.6, '#4e4458'); vbox(pp.plank, 0, 0.52, 0, 0.84, 0.06, 0.7, '#665a72'); vbox(pp.bark, 0, 0.6, 0, 0.36, 0.08, 0.36, '#3a3648');
+        for (const [a, b] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) vbox(pp.bark, a, 0.98, b, 0.035, 0.7, 0.035, '#3a3648'); vbox(pp.bark, 0, 1.36, 0, 0.42, 0.08, 0.42, '#3a3648'); vbox(pp.bark, 0, 1.45, 0, 0.12, 0.1, 0.12, '#3a3648');
+        merge(pp, G);
+        const vo = new THREE.Group(), vm = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.9, 2.7) }); for (const [a, b, c2, w] of [[0, 0, 0, 0.2], [0.05, 0.13, 0, 0.12], [0.09, 0.22, 0.01, 0.07]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, w * 0.8, w), vm); m.position.set(a, b, c2); vo.add(m); } vo.position.y = 1; G.add(vo); v.voice = vo;
+        const d = lightDecal(3, '#a8c8ff'); d.position.y = 0.03; G.add(d); root.add(G); break;
       }
       case 'V': {
         // a curtain of vines from the ceiling, thick enough that nobody passes but Musgo
@@ -910,4 +950,82 @@ function golemModel(G: THREE.Group, c: { base: string; body: string; light: stri
   const armL = arm(-1), armR = arm(1);
   torso.rotation.x = 0.42; head.rotation.x = 0.35; armL.rotation.x = armR.rotation.x = -0.2;
   return { g: G, torso, head, armL, armR, eyes, cracks };
+}
+
+/* ---------- the ship without lights (v0.27) ---------- */
+const MIST_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 1.25, 1.7), transparent: true, opacity: 0.72, depthWrite: false });
+const WOOD = ['#5c5470', '#625a78', '#564e6a', '#665e7c'];
+type Parts = ReturnType<typeof P>;
+function crate(p: Parts, x: number, y: number, z: number, s: number) {
+  vbox(p.plank, x, y, z, s * 0.94, s * 0.9, s * 0.94, '#8a7a72'); for (const a of [-1, 1]) { for (const b of [-1, 1]) vbox(p.bark, x + a * s * 0.45, y, z + b * s * 0.45, s * 0.13, s * 0.94, s * 0.13, '#5e5058'); vbox(p.bark, x, y + a * s * 0.42, z + s * 0.46, s * 0.96, s * 0.11, s * 0.07, '#5e5058'); vbox(p.bark, x + a * s * 0.45, y + s * 0.44, z, s * 0.12, s * 0.08, s, '#5e5058'); vbox(p.bark, x, y + s * 0.44, z + a * s * 0.45, s, s * 0.08, s * 0.12, '#5e5058'); }
+}
+function shipCell(S: Parts, at: (x: number, z: number) => string, x: number, z: number, cx: number, cz: number) {
+  const c = at(x, z), out = (q: string) => q === '#';
+  if (c === '#') return;
+  // the hull: planks that go down into the water wherever the ship ends
+  for (const [a, b] of [[-1, 0], [1, 0], [0, 1]]) if (out(at(x + a, z + b)) && c !== 'S') for (let k = 0; k < 4; k++) vbox(S.plank, cx + a * (0.44 - k * 0.05), -0.18 - k * 0.3, cz + b * (0.44 - k * 0.05), a ? 0.14 : 1, 0.28, b ? 0.14 : 1, k === 1 ? '#7a86b0' : k % 2 ? '#46405c' : '#4e4866');
+  if (c === 'S') { for (let k = 0; k < 9; k++) vbox(S.plank, cx + 0.4 - k * 0.22, 0.02 - k * 0.035, cz, 0.19, 0.06, 0.8, k % 2 ? '#7a6a72' : '#6e5e68'); return; }
+  if (c === '=') { vbox(S.stone, cx, -1.0, cz, 1, 1.2, 1, '#0c0c16'); }
+  else if (c === 'w') { vbox(S.plank, cx, -0.4, cz, 1, 0.2, 1, '#2e3450'); const y = -0.13; vbox(S.thatch, cx, y, cz, 1, 0.06, 1, '#5a8ab8'); vbox(S.thatch, cx + 0.2, y + 0.04, cz - 0.2, 0.3, 0.02, 0.05, '#cfe4f8'); }
+  else { for (let k = 0; k < 4; k++) vbox(S.plank, cx - 0.375 + k * 0.25, -0.1, cz, 0.24, 0.2, 1, pick(WOOD, x * 4 + k, Math.floor((z + (x + k) % 2) / 2))); if (H(x, z, 8) < 0.16) vbox(S.thatch, cx + 0.2, 0.015, cz, 0.4, 0.03, 0.26, '#4a7a68'); }
+  if (c === '=') return;
+  if (c === '|') {
+    const inner = !out(at(x - 1, z)) && !out(at(x + 1, z)) && !out(at(x, z + 1)), h = inner ? 0.5 : 0.42;
+    const v = '|SD%'.includes(at(x, z - 1)) || '|S'.includes(at(x, z + 1)), hz = '|%'.includes(at(x - 1, z)) || '|%'.includes(at(x + 1, z));
+    vbox(S.bark, cx, h / 2, cz, 0.2, h + 0.1, 0.2, '#46405c'); if (v) { vbox(S.plank, cx, h, cz, 0.26, 0.1, 1, '#746c8c'); vbox(S.plank, cx, h * 0.45, cz, 0.08, 0.16, 1, '#5a5272'); } if (hz) { vbox(S.plank, cx, h, cz, 1, 0.1, 0.26, '#746c8c'); vbox(S.plank, cx, h * 0.45, cz, 1, 0.16, 0.08, '#5a5272'); }
+  }
+  if (c === '%') {
+    // the cabin: low at the front so the room inside stays in sight
+    const front = z === 4, h = front ? 0.75 : 1.5; for (let k = 0; k < 3; k++) vbox(S.plank, cx, h * (k + 0.5) / 3, cz, 0.98, h / 3 - 0.02, 0.98, k % 2 ? '#5a5272' : '#645c7e'); vbox(S.plank, cx, h + 0.05, cz, 1.04, 0.1, 1.04, '#7c749a');
+    if (z === 1 && x % 2 === 0) { vbox(S.bark, cx, 0.95, cz + 0.5, 0.5, 0.5, 0.04, '#46405c'); vbox(S.thatch, cx, 0.95, cz + 0.525, 0.36, 0.36, 0.02, '#aecdf0'); }
+  }
+  if (c === 'c') { crate(S, cx, 0.4, cz, 0.86); if (H(x, z, 7) < 0.5) crate(S, cx + 0.06, 1.0, cz - 0.08, 0.5); else vbox(S.thatch, cx, 0.84, cz, 0.5, 0.08, 0.5, '#b8a888'); }
+  if (c === '!') {
+    for (let k = 0; k < 9; k++) vbox(S.bark, cx, 0.25 + k * 0.5, cz, 0.3 - k * 0.015, 0.5, 0.3 - k * 0.015, k % 3 ? '#5e5674' : '#524a68'); vbox(S.bark, cx, 0.2, cz, 0.5, 0.4, 0.5, '#46405c');
+    vbox(S.bark, cx, 3.6, cz, 5.6, 0.14, 0.14, '#524a68');
+    for (let k = 0; k < 22; k++) { const t = -2.6 + k * 0.25; if (Math.abs(t) < 0.3) continue; const len = 0.35 + H(k, 3, 21) * 0.9 * (k % 5 ? 1 : 0.2); vbox(S.thatch, cx + t, 3.52 - len / 2, cz + 0.08, 0.24, len, 0.05, k % 3 ? '#c4cce4' : '#aab4d2'); }
+  }
+}
+/** The water around it, the bowsprit and the banks of fog that drift across the deck. */
+function shipBody(S: Parts, root: THREE.Group, v: FloorView, W: number, Hh: number) {
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(W + 60, Hh + 60), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.055, 0.1, 0.17) })); sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -1.35, Hh / 2); root.add(sea);
+  for (let k = 0; k < 6; k++) vbox(S.bark, W / 2, 0.15 + k * 0.1, Hh - 0.9 + k * 0.42, 0.24 - k * 0.02, 0.2, 0.5, '#524a68');
+  for (let k = 0; k < 46; k++) { const x = -8 + H(k, 1, 33) * (W + 16), z = -4 + H(k, 2, 34) * (Hh + 8); if (x > 0.5 && x < W - 0.5 && z > 0 && z < Hh) continue; vbox(S.thatch, x, -1.3, z, 0.5 + H(k, 3, 35) * 1.1, 0.03, 0.07, '#5a7aa4'); }
+  const c = makeCanvas(64, 32, q => { const g = q.createRadialGradient(32, 16, 1, 32, 16, 30); g.addColorStop(0, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = g; q.setTransform(1, 0, 0, 0.5, 0, 8); q.fillRect(0, 0, 64, 32); }), tex = new THREE.CanvasTexture(c);
+  for (let k = 0; k < 11; k++) { const s = 5 + H(k, 5, 36) * 5, m = new THREE.Mesh(new THREE.PlaneGeometry(s * 1.7, s), new THREE.MeshBasicMaterial({ map: tex, color: '#b8c8e8', transparent: true, opacity: 0.18, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-8 + H(k, 6, 37) * (W + 16), k % 3 ? -0.9 : 1.5, H(k, 7, 38) * Hh); m.renderOrder = 6; root.add(m); v.fog.push(m); }
+}
+
+/* ---------- the lookout over the city of clay (v0.27) ---------- */
+function lookoutRail(S: Parts, x: number, cx: number, cz: number, gap: boolean) {
+  vbox(S.stone, cx, -0.15, cz, 1, 0.3, 1, '#4a5068'); vbox(S.stone, cx, -1.2, cz - 0.3, 1, 1.9, 0.4, '#2c3248');
+  vbox(S.stone, cx, gap ? 0.2 : 0.3, cz - 0.25, 1, 0.12, 0.3, '#8088a4'); if (!gap) for (const a of [-0.3, 0.05, 0.36]) vbox(S.stone, cx + a, 0.12, cz - 0.25, 0.12, 0.28, 0.16, '#666e8a');
+  if (x === 1 || x === 11) vbox(S.stone, cx, 0.45, cz - 0.25, 0.4, 0.9, 0.4, '#707894');
+}
+function cityBelow(root: THREE.Group, v: FloorView, W: number) {
+  const L: THREE.BufferGeometry[] = [], win: THREE.BufferGeometry[] = [], mid = W / 2;
+  const lit = (x: number, y: number, z: number, w: number, h: number, d: number) => { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); win.push(g); };
+  const WALL = ['#a8745a', '#b98466', '#94644e', '#c0947a'], ROOF = ['#c4694a', '#ad5640', '#8a6a9a', '#d08458', '#6a7cae'];
+  // terraces that go down and away; streets of light between the rows
+  for (let row = 0; row < 15; row++) {
+    const z = -2.4 - row * 1.62, y = -4.4 + row * 0.1;
+    vbox(L, mid, y - 0.4, z, W + 34, 0.8, 1.64, row % 2 ? '#3c3a50' : '#403e56'); 
+    for (let x = -13; x < W + 13; x += 1.15) {
+      const k = Math.round((x + 13) / 1.15), u = H(k, row, 61); if (Math.abs(x - mid) < 0.75 || (Math.abs(x - mid) < 2.5 && Math.abs(z + 8.9) < 2.4)) { if (Math.abs(x - mid) < 0.75) vbox(L, x, y + 0.02, z, 1.1, 0.05, 1.6, '#a08c84'); continue; }
+      if (u < 0.1) { vbox(L, x, y + 0.25, z, 0.1, 0.5, 0.1, '#5a4038'); vbox(L, x, y + 0.6, z, 0.5, 0.4, 0.5, '#4a7a5a'); continue; }
+      const w = 0.72 + H(k, row, 62) * 0.25, h = 0.85 + H(k, row, 63) * 0.95, wall = pick(WALL, k, row), roof = pick(ROOF, k, row, 4), jz = (H(k, row, 64) - 0.5) * 0.2;
+      vbox(L, x, y + h / 2, z + jz, w, h, 0.72, wall); vbox(L, x, y + h + 0.06, z + jz, w + 0.14, 0.12, 0.86, roof); if (u > 0.4) vbox(L, x, y + h + 0.18, z + jz, w * 0.66, 0.14, 0.56, roof); if (u > 0.7) vbox(L, x + 0.2, y + h + 0.32, z + jz, 0.12, 0.26, 0.12, wall);
+      if (u > 0.22) { lit(x - w * 0.22, y + h * 0.62, z + jz + 0.37, 0.13, 0.15, 0.02); if (u > 0.45) lit(x + w * 0.22, y + h * 0.62, z + jz + 0.37, 0.13, 0.15, 0.02); vbox(L, x, y + 0.17, z + jz + 0.37, 0.22, 0.34, 0.03, '#5a3428'); if (u > 0.75) lit(x, y + 0.15, z + jz + 0.38, 0.15, 0.28, 0.02); }
+    }
+    if (row % 2) for (const s of [-1, 1]) lit(mid + s * 0.7, y + 0.55, z, 0.09, 0.12, 0.09);
+  }
+  // the square and the bell tower
+  const tz = -9.2, ty = -3.95; vbox(L, mid, ty - 0.02, tz + 0.3, 5.2, 0.1, 4.6, '#a08c84'); for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28 + 0.5; vbox(L, mid + Math.cos(a) * 1.9, ty + 0.18, tz + 0.5 + Math.sin(a) * 1.6, 0.5, 0.12, 0.3, '#c89a7a'); vbox(L, mid + Math.cos(a) * 1.9, ty + 0.08, tz + 0.5 + Math.sin(a) * 1.6, 0.14, 0.16, 0.14, '#8a6450'); } vbox(L, mid, ty + 0.1, tz, 2.2, 0.16, 2.0, '#968a90');
+  for (let k = 0; k < 7; k++) { const w = 1.15 - k * 0.05; vbox(L, mid, ty + 0.4 + k * 0.55, tz, w, 0.55, w, k % 2 ? '#c89a7a' : '#b98a6c'); if (k > 0 && k < 6) lit(mid, ty + 0.4 + k * 0.55, tz + w / 2 + 0.01, 0.16, 0.24, 0.02); }
+  const by = ty + 4.45; for (const [a, b] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) vbox(L, mid + a, by + 0.35, tz + b, 0.14, 0.9, 0.14, '#b98a6c'); vbox(L, mid, by - 0.12, tz, 1.15, 0.12, 1.15, '#d8b090'); vbox(L, mid, by + 0.85, tz, 1.25, 0.14, 1.25, '#4a5c84'); vbox(L, mid, by + 1.0, tz, 0.85, 0.2, 0.85, '#5a6e96'); vbox(L, mid, by + 1.2, tz, 0.4, 0.24, 0.4, '#5a6e96'); lit(mid, by + 1.42, tz, 0.12, 0.2, 0.12);
+  const bell = new THREE.Group(); bell.position.set(mid, by + 0.76, tz); for (const [y, w, h] of [[-0.12, 0.2, 0.12], [-0.27, 0.34, 0.2], [-0.42, 0.48, 0.1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.9, 1.35, 0.5) })); m.position.y = y; bell.add(m); } root.add(bell); v.bell = bell;
+  // lit by its own windows: plain colours, a little darker the farther away
+  const geo = mergeGeometries(L), pos = geo.getAttribute('position'), nor = geo.getAttribute('normal'), col = geo.getAttribute('color');
+  for (let i = 0; i < pos.count; i++) { const f = (nor.getY(i) > 0.5 ? 0.5 : nor.getZ(i) > 0.5 ? 0.92 : 0.36) * (0.95 - Math.max(0, -pos.getZ(i) - 8) * 0.024); col.setXYZ(i, col.getX(i) * f, col.getY(i) * f * 0.95, col.getZ(i) * f * 1.12); }
+  root.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true })));
+  root.add(new THREE.Mesh(mergeGeometries(win), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.6, 0.6) })));
 }

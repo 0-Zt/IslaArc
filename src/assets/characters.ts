@@ -29,12 +29,13 @@ const clay = (hex: THREE.ColorRepresentation, extra?: ColorFn | null): ColorFn =
   return e == null ? shade(hex, k) : e;
 };
 
-export type CharId = 'arci' | 'musgo' | 'brasa' | 'marea';
+export type CharId = 'arci' | 'musgo' | 'brasa' | 'marea' | 'bruma';
 export const CHAR_DEFS: Record<CharId, { name: string; color: string; glow?: boolean }> = {
   arci: { name: 'Arci', color: '#c98655' },
   musgo: { name: 'Musgo', color: '#7e9c58' },
   brasa: { name: 'Brasa', color: '#5c3d31', glow: true },
   marea: { name: 'Marea', color: '#4a86c0' },
+  bruma: { name: 'Bruma', color: '#a7b3ea' },
 };
 
 export function part(list: THREE.BufferGeometry[], mat: THREE.Material = MAT.clay) {
@@ -78,9 +79,10 @@ function crackPaths(seed: number, n: number, steps: number) {
 
 /* What each level adds to the body. `T` goes with the torso, `X` with the head (0,0,0 = its centre),
    `A` with each arm (0,0,0 = the shoulder), `L*` are the same places but glowing. */
-interface Extras { T: THREE.BufferGeometry[]; X: THREE.BufferGeometry[]; A: THREE.BufferGeometry[][]; LX: THREE.BufferGeometry[]; LA: THREE.BufferGeometry[][] }
+interface Extras { T: THREE.BufferGeometry[]; X: THREE.BufferGeometry[]; A: THREE.BufferGeometry[][]; LX: THREE.BufferGeometry[]; LA: THREE.BufferGeometry[][] ; LT: THREE.BufferGeometry[]}
 function levelDetails(id: CharId, lv: number, e: Extras, r: Rng) {
-  const { T, X, A, LX, LA } = e, q = QC;
+  const { T, X, A, LX, LA, LT } = e, q = QC;
+  const lantern = () => { const g: THREE.BufferGeometry[] = []; cbox(g, -0.09, 0.15, 0.215, 0.062, 0.07, 0.062, '#fff'); return g; };
   /** A band that hugs the torso at height y, only where `keep` says so. */
   const wrap = (y: number, grow: number, h: number, hex: string, keep: (x: number, z: number, a: number) => boolean = () => true) => {
     const k = Math.sqrt(Math.max(0.05, 1 - ((y - 0.36) / 0.2) ** 2)), rx = 0.19 * k + grow, rz = 0.165 * k + grow, n = Math.ceil(Math.PI * 2 * rx / q * 1.15);
@@ -128,12 +130,19 @@ function levelDetails(id: CharId, lv: number, e: Extras, r: Rng) {
       cbox(T, 0.09, 0.32, -0.27, 0.07, 0.11, 0.11, '#f8a8b8'); for (const x of [-0.12, 0.13]) cbox(T, x, 0.37, -0.25, 0.04, 0.045, 0.045, '#d09868');
     }
   }
+  if (id === 'bruma') {
+    // a scarf of fog whose end floats to one side; a little lantern; a cape cut from the ship's sail; a moon
+    if (lv >= 2) { wrap(0.5, 0.075, 0.055, '#ffffff'); wrap(0.455, 0.07, 0.04, '#dfe6fb'); for (let k = 0; k < 4; k++) cbox(T, 0.1 + k * 0.012, 0.42 - k * 0.04, 0.2, 0.075, 0.045, 0.045, k % 2 ? '#dfe6fb' : '#ffffff'); for (let k = 0; k < 5; k++) cbox(T, 0.12 + k * 0.045, 0.45 + Math.sin(k * 1.1) * 0.02, -0.15 - k * 0.03, 0.055, 0.06 - k * 0.006, 0.05, k % 2 ? '#d4def4' : '#f2f6ff'); }
+    if (lv >= 3) { wrap(0.25, 0.03, 0.035, '#5a5470'); cbox(T, -0.09, 0.2, 0.215, 0.09, 0.02, 0.09, '#4a4460'); cbox(T, -0.09, 0.1, 0.215, 0.09, 0.02, 0.09, '#4a4460'); for (const [a, b] of [[-0.036, -0.036], [0.036, -0.036], [-0.036, 0.036], [0.036, 0.036]]) cbox(T, -0.09 + a, 0.15, 0.215 + b, 0.014, 0.09, 0.014, '#4a4460'); LT.push(...lantern()); }
+    if (lv >= 4) for (let row = 0; row < 7; row++) wrap(0.47 - row * 0.052, 0.05 + row * 0.014, 0.056, row % 3 === 1 ? '#5a6488' : '#46507a', (_x, z, a) => z < 0.0 && (row < 5 || Math.floor(a * 5 + row) % 3 !== 0));
+    if (lv >= 5) { vring(X, 0.15, 0.245, 0.235, 0.04, '#5a5470', r); for (const [dx, dy] of [[0, 0], [0.035, 0.03], [0.05, 0.075], [0.035, 0.12], [0, 0.15], [-0.045, 0.165]]) cbox(LX, dx - 0.01, 0.2 + dy, 0.235, 0.045, 0.045, 0.035, '#fff'); }
+  }
 }
 
 export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure {
   const d = CHAR_DEFS[id], r = rng(id.length * 977 + 13), base = d.color, INK = '#1f140e';
   const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1, 0.25) });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.55) });
+  const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.55) }), moonMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.9, 2.6) });
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   // legs
   const hips: THREE.Group[] = [];
@@ -146,10 +155,10 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
   // torso
   const T: THREE.BufferGeometry[] = [], TG: THREE.BufferGeometry[] = [];
   const bodyCrack = crackPaths(71, 6, 10), headCrack = crackPaths(59, 8, 12);
-  const torsoExtra: ColorFn | null = id === 'musgo' ? (_nx, ny, _nz, rr) => (ny > 0.45 && rr() < 0.55 ? shade('#5f8a3a', 1 + (rr() - 0.5) * 0.2) : undefined)
+  const torsoExtra: ColorFn | null = id === 'bruma' ? (_nx, ny, _nz, rr) => { const w = Math.sin(ny * 9 + rr() * 0.8); return ny < -0.35 && rr() < 0.55 ? shade('#eef2ff', 1) : w > 0.8 ? shade('#bfc9f4', 1 + (rr() - 0.5) * 0.06) : undefined; } : id === 'musgo' ? (_nx, ny, _nz, rr) => (ny > 0.45 && rr() < 0.55 ? shade('#5f8a3a', 1 + (rr() - 0.5) * 0.2) : undefined)
     : id === 'marea' ? (_nx, ny, _nz, rr) => { const w = Math.sin(ny * 22 + rr() * 0.6); return w > 0.82 ? shade('#d8f0ff', 1 + (rr() - 0.5) * 0.1) : rr() < 0.1 ? shade('#3a6ea8', 1) : undefined; }
     : id === 'brasa' ? (nx, ny, nz, rr, wx, wy, wz) => { if (bodyCrack(nx, ny, nz, level >= 3 ? 0.05 : 0.02)) { cbox(TG, wx, wy, wz, QC * 1.08, QC * 1.08, QC * 1.08, '#fff'); return shade('#2a1410', 1); } return rr() < 0.12 ? shade('#4a3028', 1 + (rr() - 0.5) * 0.2) : undefined; } : null;
-  const ex: Extras = { T, X: [], A: [[], []], LX: [], LA: [[], []] };
+  const ex: Extras = { T, X: [], A: [[], []], LX: [], LA: [[], []], LT: [] };
   if (level > 1) levelDetails(id, level, ex, rng(level * 31 + 7));
   vsphere(T, 0, 0.36, 0, 0.19, 0.2, 0.16, clay(base, torsoExtra), r);
   vsphere(T, 0, 0.29, 0.03, 0.16, 0.12, 0.14, clay(base), r);
@@ -158,6 +167,11 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
     cbox(T, 0.2, 0.26, 0.03, 0.08, 0.11, 0.14, '#6b4a2a'); cbox(T, 0.2, 0.3, 0.03, 0.085, 0.04, 0.145, '#8a6238'); cbox(T, 0.24, 0.27, 0.03, 0.02, 0.02, 0.02, '#e0b050');
   }
   body.add(part(T));
+  if (id === 'bruma') {
+    // the rune on her back, the same Arci carries: hers never went out
+    const R: THREE.BufferGeometry[] = []; for (const [x, y] of [[0, 0.44], [0, 0.4], [0, 0.36], [0, 0.32], [-0.04, 0.42], [0.04, 0.42], [-0.05, 0.36], [0.05, 0.34]]) cbox(R, x, y, -0.166, 0.034, 0.034, 0.02, '#fff');
+    if (level < 4) body.add(part([...R, ...ex.LT], moonMat)); else if (ex.LT.length) body.add(part(ex.LT, moonMat));
+  }
   if (TG.length) body.add(part(TG, glowMat));
   // arms
   const arms: THREE.Group[] = [];
@@ -171,7 +185,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
   // head
   const head = new THREE.Group(); head.position.set(0, 0.66, 0); body.add(head);
   const H: THREE.BufferGeometry[] = [], G: THREE.BufferGeometry[] = [];
-  const headExtra: ColorFn | null = id === 'marea' ? (_nx, ny, _nz, rr) => (ny > 0.55 + (rr() - 0.5) * 0.1 ? shade(rr() < 0.3 ? '#d8f0ff' : '#2f6aa8', 1) : undefined)
+  const headExtra: ColorFn | null = id === 'bruma' ? (_nx, ny, nz, rr) => { const e = ny + (rr() - 0.5) * 0.16 + (nz > 0 ? 0 : 0.35); return e > 0.5 ? shade(rr() < 0.25 ? '#ffffff' : '#eaf0ff', 1) : rr() < 0.06 ? shade('#98a4de', 1) : undefined; } : id === 'marea' ? (_nx, ny, _nz, rr) => (ny > 0.55 + (rr() - 0.5) * 0.1 ? shade(rr() < 0.3 ? '#d8f0ff' : '#2f6aa8', 1) : undefined)
     : id === 'musgo' ? (_nx, ny, _nz, rr) => { const edge = ny + (rr() - 0.5) * 0.22; return edge > 0.3 ? shade(rr() < 0.2 ? '#79a84a' : '#5f8a3a', 1 + (rr() - 0.5) * 0.18) : undefined; }
     : id === 'brasa' ? (nx, ny, nz, rr, wx, wy, wz) => {
       const face = nz > 0.55 && Math.abs(nx) < 0.6 && ny > -0.55 && ny < 0.45;
@@ -184,6 +198,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
   for (const s of [1, -1]) {
     const e = new THREE.Group(); e.position.set(0.09 * s, 0.02, 0.252); head.add(e); const E: THREE.BufferGeometry[] = [];
     if (id === 'brasa') { cbox(E, 0, 0, 0, 0.095, 0.1, 0.03, '#2a1410'); e.add(part(E)); const gl: THREE.BufferGeometry[] = []; cbox(gl, 0, 0, 0.008, 0.07, 0.08, 0.03, '#fff'); e.add(part(gl, eyeMat)); }
+    else if (id === 'bruma') { cbox(E, 0, 0, 0, 0.088, 0.11, 0.03, '#23234a'); cbox(E, 0.012 * s, -0.036, 0.01, 0.05, 0.03, 0.02, '#6a78d8'); e.add(part(E)); const gl: THREE.BufferGeometry[] = []; cbox(gl, -0.018 * s, 0.026, 0.012, 0.036, 0.036, 0.024, '#fff'); e.add(part(gl, moonMat)); }
     else if (id === 'musgo') { cbox(E, 0, -0.01, 0, 0.075, 0.07, 0.03, INK); cbox(E, -0.018 * s, 0, 0.012, 0.026, 0.026, 0.02, '#fff'); cbox(E, 0, 0.03, 0.004, 0.085, 0.035, 0.036, shade(base, 0.9)); e.add(part(E)); }
     else { cbox(E, 0, 0, 0, 0.075, 0.09, 0.03, INK); cbox(E, -0.02 * s, 0.025, 0.012, 0.028, 0.028, 0.02, '#fff'); e.add(part(E)); }
     eyes.push(e);
@@ -192,6 +207,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
   if (id === 'brasa') { cbox(F, 0, -0.095, 0.25, 0.06, 0.025, 0.02, '#1a0c08'); cbox(F, -0.04, -0.08, 0.248, 0.025, 0.025, 0.02, '#1a0c08'); cbox(F, 0.04, -0.08, 0.248, 0.025, 0.025, 0.02, '#1a0c08'); }
   if (id === 'marea') { cbox(F, 0, -0.085, 0.25, 0.07, 0.025, 0.02, INK); cbox(F, -0.035, -0.072, 0.247, 0.02, 0.02, 0.02, INK); cbox(F, 0.035, -0.072, 0.247, 0.02, 0.02, 0.02, INK); for (const s of [1, -1]) cbox(F, 0.165 * s, -0.045, 0.19, 0.05, 0.03, 0.03, '#9ac8f0'); }
   if (id === 'musgo') { cbox(F, 0, -0.09, 0.25, 0.05, 0.025, 0.02, INK); for (const s of [1, -1]) cbox(F, 0.165 * s, -0.05, 0.19, 0.05, 0.03, 0.03, '#a8b86a'); }
+  if (id === 'bruma') { cbox(F, 0, -0.095, 0.25, 0.05, 0.025, 0.02, '#23234a'); cbox(F, -0.03, -0.083, 0.248, 0.02, 0.02, 0.02, '#23234a'); cbox(F, 0.03, -0.083, 0.248, 0.02, 0.02, 0.02, '#23234a'); for (const s of [1, -1]) cbox(F, 0.165 * s, -0.05, 0.19, 0.055, 0.035, 0.03, '#f0a8d0'); }
   // accessories
   const X: THREE.BufferGeometry[] = [];
   if (id === 'arci') {
@@ -219,6 +235,11 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
     cbox(X, -0.21, 0.13, 0.08, 0.04, 0.07, 0.04, '#f0e6d0'); cbox(X, -0.21, 0.185, 0.08, 0.1, 0.045, 0.1, '#d9463c'); cbox(X, -0.23, 0.21, 0.1, 0.025, 0.02, 0.025, '#fff'); cbox(X, -0.19, 0.205, 0.05, 0.02, 0.02, 0.02, '#fff');
     cbox(X, 0.2, 0.17, -0.04, 0.03, 0.05, 0.03, '#f0e6d0'); cbox(X, 0.2, 0.205, -0.04, 0.07, 0.035, 0.07, '#e8a040'); cbox(X, 0.21, 0.225, -0.03, 0.02, 0.02, 0.02, '#fff');
   }
+  if (id === 'bruma') {
+    // a wisp of fog that curls up from the head and two loose tufts
+    for (const [x, y, z, w] of [[0.0, 0.26, -0.02, 0.17], [0.04, 0.31, -0.03, 0.13], [0.09, 0.355, -0.03, 0.095], [0.13, 0.39, -0.02, 0.07], [0.115, 0.43, -0.01, 0.05], [0.075, 0.44, 0, 0.04]]) cbox(X, x, y, z, w, 0.06, w * 0.9, y > 0.34 ? '#ffffff' : '#eef3ff');
+    for (const s of [1, -1]) { cbox(X, 0.235 * s, 0.02, -0.05, 0.08, 0.1, 0.12, '#eef3ff'); cbox(X, 0.255 * s, -0.06, -0.07, 0.06, 0.09, 0.08, '#dfe8fa'); }
+  }
   if (id === 'marea') {
     // a curl of wave on top and a small shell tucked over the ear
     cbox(X, 0.02, 0.27, -0.02, 0.16, 0.06, 0.12, '#e8f6ff'); cbox(X, 0.09, 0.31, 0, 0.08, 0.06, 0.08, '#cfeaff'); cbox(X, 0.12, 0.27, 0.05, 0.05, 0.04, 0.05, '#e8f6ff');
@@ -228,7 +249,7 @@ export function buildFigure(id: CharId, blob: THREE.Texture, level = 1): Figure 
   }
   head.add(part([...H, ...F, ...X, ...ex.X]));   // the skull, the face and the hat move together: one mesh
   if (G.length) head.add(part(G, glowMat));
-  if (ex.LX.length) { const m = part(ex.LX, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 1, 0.18) })); m.castShadow = false; head.add(m); }
+  if (ex.LX.length) { const m = part(ex.LX, id === 'bruma' ? moonMat : new THREE.MeshBasicMaterial({ color: new THREE.Color(2.8, 1, 0.18) })); m.castShadow = false; head.add(m); }
   // tools, shown one at a time while working
   const tools = {} as Record<ToolKey, THREE.Group>;
   for (const k of Object.keys(TOOL_PARTS) as ToolKey[]) {

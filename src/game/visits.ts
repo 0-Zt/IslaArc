@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { emit } from '../core/events';
-import { scene } from '../render/renderer';
+import { gfx, scene } from '../render/renderer';
 import { nightK } from '../render/daynight';
 import { now } from '../render/skyfx';
 import { angleLerp } from '../core/random';
@@ -14,7 +14,7 @@ import { S, gain, type ResKey } from './state';
 import { addStars } from './progress';
 import { STORY } from './fishing';
 import { sfx } from '../audio/sfx';
-import { addDrop, drops, seen, weather } from './weather';
+import { addDrop, called, drops, seen, weather } from './weather';
 import CLIMA from '../data/clima.json';
 
 /* Visits: small things that happen on the island and ask for a moment of attention.
@@ -178,14 +178,18 @@ function tickStars(dt: number, centre: THREE.Vector3) {
 
 /* the ship */
 function shipIn() { const m = shipModel(); ship = { m, a: 0.05, end: 1.75, dir: 1, k: 0, gone: false }; scene.add(m.g); emit('toast', 'Algo se mueve entre la niebla, frente a la playa…'); sfx('shell', 0.25); }
+/** Chapter 14: the ship comes for the player every night until somebody goes aboard and hears the lamp. */
+export const shipCalls = () => !!S.flags.puertaAlfareros && !S.flags.brumaVoz;
+export const shipAt = () => ship && !ship.gone && ship.k > 0.25 ? ship.m.g.position.clone().setY(4) : null;
 function shipTap() {
-  const s = ship!; if (s.gone || s.k < 0.25) return; s.gone = true; seen('fantasma'); sfx('shell', 0.4);
+  const s = ship!; if (s.gone || s.k < 0.25) return;
+  if (shipCalls()) { s.gone = true; seen('fantasma'); sfx('shell', 0.4); emit('board'); return; } s.gone = true; seen('fantasma'); sfx('shell', 0.4);
   const h = home(), beach = h && landTiles().filter(t => open(t) && t.type === 'arena' && reached(t)); if (beach?.length) addDrop(any(beach), 'estrella', 240, 0);
   if (!S.flags.fantasmaLeido) { S.flags.fantasmaLeido = true; emit('story', 'fantasma'); } else emit('toast', 'La figura de la popa levanta la mano. Algo quedó brillando en la playa.');
   S.stats.fantasmas = (S.stats.fantasmas || 0) + 1; emit('changed');
 }
 function tickShip(dt: number, T: number) {
-  const s = ship!; s.a += dt * 0.034; const over = s.gone || s.a > s.end || now.fog < 0.3;
+  const s = ship!; if (!shipCalls() || s.a < 0.78) s.a += dt * 0.034; const over = s.gone || s.a > s.end || now.fog < 0.3;
   s.k = Math.max(0, Math.min(1, s.k + (over ? -dt / 2.5 : dt / 4))); if (over && !s.k) { scene.remove(s.m.g); ship = null; return; }
   const r = 22; s.m.g.position.set(Math.cos(s.a) * r, 0.1 + Math.sin(T * 0.9) * 0.1, Math.sin(s.a) * r); s.m.g.rotation.set(0, Math.atan2(-Math.sin(s.a), Math.cos(s.a)), Math.sin(T * 0.7) * 0.04);
   s.m.mat.opacity = 0.42 * s.k; s.m.lit.opacity = (0.75 + 0.2 * Math.sin(T * 2)) * s.k;
@@ -199,9 +203,10 @@ export function tickVisits(dt: number, T: number, active: boolean, busy: boolean
   speeches.length = 0;
   if (gull) tickGull(dt, T); if (turtle) tickTurtle(dt, T); if (ship) tickShip(dt, T); if (stars > 0 || streaks.length) tickStars(dt, centre);
   if (!active || !has('casa')) return;
+  const dark = nightK > 0.6 || !gfx.daycycle; called.fog = shipCalls() && dark && !busy;
   const v = S.visits ||= { next: S.time + CLIMA.visits.firstAfter, last: '' };
   // the ship belongs to the fog of the night, not to the turn of the visits
-  if (weather() === 'niebla' && nightK > 0.6 && now.fog > 0.8 && !ship && S.flags.zarpo) { shipFog += dt; if (shipFog > 8) { shipFog = -1e9; shipIn(); } } else if (weather() !== 'niebla') shipFog = 0;
+  if (weather() === 'niebla' && dark && now.fog > 0.8 && !ship && S.flags.zarpo) { shipFog += dt; if (shipFog > (shipCalls() ? 2 : 8)) { shipFog = shipCalls() ? -12 : -1e9; shipIn(); } } else if (weather() !== 'niebla') shipFog = 0;
   if (busy || S.time < v.next || gull || turtle || stars > 0 || drops.some(d => d.kind === 'estrella')) return;
   const sky = weather(), list = [...(nightK < 0.4 && sky !== 'lluvia' ? ['gaviota', 'tortuga'] : []), ...(nightK > 0.8 && sky === 'claro' ? ['estrellas'] : [])], fresh = list.filter(k => k !== v.last);
   const id = any(fresh.length ? fresh : list);

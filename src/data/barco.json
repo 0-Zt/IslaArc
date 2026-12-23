@@ -1,0 +1,91 @@
+{
+  "floors": [
+    {
+      "name": "El barco sin luces",
+      "theme": "barco",
+      "door": "braseros",
+      "intro": "La cubierta cruje sin moverse. Tres faroles apagados y un camarote cerrado.",
+      "map": [
+        "#############",
+        "###%%%%%%%###",
+        "##%%..&..%%##",
+        "##%L.....K%##",
+        "##%%%%D%%%%##",
+        "##|t..,..c|##",
+        "#|........c|#",
+        "#|.,...,.wK|#",
+        "#|====!==cc|#",
+        "#|.........|#",
+        "#S....,....|#",
+        "#|ccVc.cBcc|#",
+        "#|t...|...t|#",
+        "##|...|...|##",
+        "###|||||||###",
+        "#############"
+      ],
+      "decor": {
+        "mushrooms": [],
+        "stalagmites": []
+      },
+      "lore": "",
+      "chest": {
+        "gives": {
+          "cobre": 4,
+          "vidrio": 4,
+          "cuarzo": 4
+        },
+        "stars": 2
+      },
+      "chestAt": {
+        "9,3": {
+          "gives": {
+            "algas": 6,
+            "carbon": 5,
+            "semilla": 5
+          },
+          "stars": 1
+        },
+        "10,7": {
+          "gives": {
+            "cuarzo": 6,
+            "cobre": 5,
+            "lingote": 4
+          },
+          "stars": 2
+        }
+      },
+      "loreAt": {
+        "3,3": {
+          "title": "La bitácora",
+          "text": "«Salimos a buscar la quinta voz. El faro nos guiará de vuelta.»\n\n«Tercera noche de niebla. El faro se apagó. Seguimos.»\n\n«Ya no sé cuántas noches van. La lámpara del camarote no se apaga. A veces canta bajito para que no tengamos miedo.»\n\nLa última página solo dice: «Si alguien enciende el faro, ella sabrá volver».\n\nEl faro lo encendiste tú."
+        }
+      }
+    }
+  ],
+  "story": {
+    "barcoHola": {
+      "title": "Subir a bordo",
+      "text": "El barco se detiene frente a la playa y baja una tabla, sin que nadie la empuje.\n\nMarea sube primera. Pasa los dedos por la baranda y los saca mojados de niebla.\n\n«No da miedo», dice. «Da pena. Alguien lleva mucho tiempo esperando aquí.»"
+    },
+    "brumaHola": {
+      "title": "La voz de la lámpara",
+      "text": "En la mesa hay una lámpara con una luz pálida. No quema. Cuando Arci se acerca, la luz habla.\n\n«Me llamo Bruma. Soy la voz que faltaba. Los Alfareros me mandaron a buscar, pero la montaña se enojó y el faro se apagó antes de que yo llegara.»\n\n«En la isla quedó mi cuerpo: una figurita cruda, con una runa en la espalda. La escondieron en la cueva, detrás de una pared hueca, para que nadie la rompiera.»\n\n«Ustedes son cuatro. Éramos cinco. ¿Me terminan?»"
+    },
+    "brumaReceta": {
+      "title": "Lo que quedó a medias",
+      "text": "La figurita cruda y la luz de la lámpara se reconocen: la runa de la espalda se enciende un momento.\n\nEl mural de la cueva decía cómo se despierta una figura. Arci trae tierra. Musgo, una raíz. Brasa, el fuego. Marea, agua de mar envuelta en algas.\n\nSolo falta el horno. Uno tan caliente como el de los Alfareros."
+    },
+    "brumaNace": {
+      "title": "Bruma",
+      "text": "La puerta del horno se abre sola y sale una nube, en vez de humo.\n\nCuando se aclara hay una figura pálida mirándose las manos. Las abre. Las cierra. Tiene cinco dedos en cada una y los cuenta dos veces.\n\n«Pesan», dice. Y se ríe por primera vez.\n\nArci le hace un lugar en la fila. Nadie tiene que explicarle dónde va: siempre hubo un espacio."
+    },
+    "quintaMano": {
+      "title": "La quinta mano",
+      "text": "Bruma apoya la mano en la marca vacía. Calza.\n\nLas cinco manos brillan a la vez y la montaña entera suspira, como cuando alguien suelta el aire que venía aguantando hace años.\n\nLa puerta se abre hacia adentro. Del otro lado no está oscuro."
+    },
+    "ciudad": {
+      "title": "La ciudad de arcilla",
+      "text": "Abajo hay una ciudad entera. Calles, escaleras, plazas, cientos de ventanas encendidas. No se mueve nadie.\n\nMusgo es la primera en notarlo. «Las puertas», dice. «Miren el porte de las puertas.»\n\nSon bajitas. Las mesas también, y los bancos. Todo está hecho a la medida de ustedes.\n\nEn la torre del centro, una campana suena una vez. Alguien la está tocando."
+    }
+  }
+}

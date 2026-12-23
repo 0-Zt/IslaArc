@@ -73,3 +73,7 @@ Puentes de tablas (Arci), puentes de raíces (Musgo), y más adelante antorchas,
 | Después | La ciudad de los Alfareros y el final. |
 
 **Sobre el islote de Brasa:** moverlo más lejos rompería las partidas guardadas (los braseros están construidos encima). Mejor darle un futuro: la puerta de lava que lleva a la Isla Ardiente.
+
+## Bruma (v0.27)
+
+La quinta figura abre dos pasos nuevos en las Profundidades: las **rejas** (solo pasa ella) y los **puentes de niebla** (los revela y después cruzan todos). En la isla cubre el turno que nadie cubría: la noche.

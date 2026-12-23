@@ -12,9 +12,9 @@ import HONDO from '../data/hondo.json';
    camp of the Alfareros (a rope goes up from there to floor 1); floor 10 is drawn by hand: the
    sealed door of the Alfareros. */
 
-export const DEPTHS = 10, CAMP = 4, DOOR = 9;
+export const DEPTHS = 10, CAMP = 4, DOOR = 9, VIEW = 10;
 export interface DepthFloor {
-  name: string; intro: string; door: string; map: string[]; theme: 'cueva';
+  name: string; intro: string; door: string; map: string[]; theme: 'cueva' | 'mirador';
   decor: { mushrooms: number[][]; stalagmites: number[][] };
   lore: string; chest: { gives: Record<string, number>; stars: number };
   chestAt: Record<string, { gives: Record<string, number>; stars: number }>;
@@ -34,7 +34,7 @@ const D4: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 /** Things one figure opens (the rest of the team waits or follows). 'OB' = a pit and the boulder that fills it. */
 const PASSES = ['V', 'b', 'w', 'x', 'l', 'h', '=', 'OB'] as const;
 const ITEMS = 'MCaoNKLtu*';
-const PASSABLE = new Set(['.', ',', 'S', '>', 'V', 'b', 'w', 'x', 'l', 'h', '=', 'O', 'B', 'X', 'f']);
+const PASSABLE = new Set(['.', ',', 'S', '>', 'V', 'b', 'w', 'x', 'l', 'h', '=', 'O', 'B', 'X', 'f', 'r', 'i']);
 
 /** What a chest holds at this depth. */
 function loot(d: number, big: boolean) {
@@ -45,19 +45,20 @@ function loot(d: number, big: boolean) {
   return g;
 }
 
-export function genDepth(seed: number, n: number, rope: boolean): DepthFloor {
+export function genDepth(seed: number, n: number, rope: boolean, bruma = false): DepthFloor {
+  if (n === VIEW) return { ...(HONDO.mirador as unknown as DepthFloor), chestAt: {}, deep: DOOR };
   if (n === DOOR) {
     const d = HONDO.door as unknown as DepthFloor;
     return { ...d, chestAt: {}, deep: n } as DepthFloor;
   }
   for (let tries = 0; tries < 40; tries++) {
-    const f = attempt(seed * 31 + n * 977 + tries * 7919, n, rope);
+    const f = attempt(seed * 31 + n * 977 + tries * 7919, n, rope, bruma);
     if (f) return f;
   }
   return fallback(n);
 }
 
-function attempt(seed: number, n: number, rope: boolean): DepthFloor | null {
+function attempt(seed: number, n: number, rope: boolean, bruma: boolean): DepthFloor | null {
   const R = rng(seed), ri = (a: number, b: number) => a + Math.floor(R() * (b - a + 1)), pickOf = <T,>(a: readonly T[]) => a[Math.floor(R() * a.length)];
   const d = n + 1, camp = n === CAMP;
   const W = 21 + 2 * ri(0, 2), H = 17 + 2 * ri(0, 1);
@@ -141,7 +142,7 @@ function attempt(seed: number, n: number, rope: boolean): DepthFloor | null {
 
   /* a hidden room off the side, behind another pass, with a chest */
   const chestAt: DepthFloor['chestAt'] = {};
-  const side: string[] = [...PASSES.filter(p => p !== gate && p !== 'OB'), 'X'];
+  const side: string[] = [...PASSES.filter(p => p !== gate && p !== 'OB'), 'X', ...(bruma ? ['r', 'i', 'r', 'i'] : [])];
   for (let k = 0; k < 40; k++) {
     const r = rooms[ri(0, rooms.length - 1)], dir = D4[ri(0, 3)], len = ri(1, 3);
     // the corridor leaves from the middle of one wall of the room

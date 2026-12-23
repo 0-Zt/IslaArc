@@ -1,28 +1,104 @@
 {
-  "xp": [0, 100, 400, 1000, 2200],
+  "xp": [
+    0,
+    100,
+    400,
+    1000,
+    2200
+  ],
   "hpPerLevel": 4,
   "powerPerLevel": 0.06,
   "speedPerLevel": 0.05,
   "ownXp": 0.5,
   "ownGatherSpeed": 0.6,
   "perChapter": 45,
-  "special": { "arci": ["build"], "musgo": ["tree", "plant", "stump"], "brasa": ["rock", "avivar"], "marea": ["sand", "pescar"] },
+  "special": {
+    "arci": [
+      "build"
+    ],
+    "musgo": [
+      "tree",
+      "plant",
+      "stump"
+    ],
+    "brasa": [
+      "rock",
+      "avivar"
+    ],
+    "marea": [
+      "sand",
+      "pescar"
+    ],
+    "bruma": [
+      "recoger",
+      "soil"
+    ]
+  },
   "figures": {
     "arci": {
-      "looks": ["", "Pañuelo rojo al cuello", "Delantal y cinturón de herramientas", "Planos enrollados a la espalda", "Hombreras de barro cocido"],
-      "perks": { "3": "Manos dobles: cada golpe de pico o pala rinde por dos.", "5": "Maestra de obras: levanta edificios al doble." }
+      "looks": [
+        "",
+        "Pañuelo rojo al cuello",
+        "Delantal y cinturón de herramientas",
+        "Planos enrollados a la espalda",
+        "Hombreras de barro cocido"
+      ],
+      "perks": {
+        "3": "Manos dobles: cada golpe de pico o pala rinde por dos.",
+        "5": "Maestra de obras: levanta edificios al doble."
+      }
     },
     "musgo": {
-      "looks": ["", "Una flor en la frente", "Corona de flores", "Capa de hojas", "Un arbolito en la cabeza"],
-      "perks": { "3": "Siembra de a tres: planta también las dos marcas más cercanas.", "5": "Buena sombra: los retoños cerca crecen al doble." }
+      "looks": [
+        "",
+        "Una flor en la frente",
+        "Corona de flores",
+        "Capa de hojas",
+        "Un arbolito en la cabeza"
+      ],
+      "perks": {
+        "3": "Siembra de a tres: planta también las dos marcas más cercanas.",
+        "5": "Buena sombra: los retoños cerca crecen al doble."
+      }
     },
     "brasa": {
-      "looks": ["", "Pulseras de brasa", "Grietas más anchas", "Púas de obsidiana", "Corona de llamas"],
-      "perks": { "3": "Aire caliente: parte del mineral que se pica cerca sale fundido.", "5": "Fuego lejano: mantiene avivado el horno desde donde esté." }
+      "looks": [
+        "",
+        "Pulseras de brasa",
+        "Grietas más anchas",
+        "Púas de obsidiana",
+        "Corona de llamas"
+      ],
+      "perks": {
+        "3": "Aire caliente: parte del mineral que se pica cerca sale fundido.",
+        "5": "Fuego lejano: mantiene avivado el horno desde donde esté."
+      }
     },
     "marea": {
-      "looks": ["", "Collar de perlas", "Capa de espuma", "Estrella de mar y coral", "Caracola a la espalda"],
-      "perks": { "3": "Canto del agua: hay más sombras en el agua y se acercan desde más lejos.", "5": "Lluvia fina: cada tanto riega los retoños de alrededor y crecen un paso." }
+      "looks": [
+        "",
+        "Collar de perlas",
+        "Capa de espuma",
+        "Estrella de mar y coral",
+        "Caracola a la espalda"
+      ],
+      "perks": {
+        "3": "Canto del agua: hay más sombras en el agua y se acercan desde más lejos.",
+        "5": "Lluvia fina: cada tanto riega los retoños de alrededor y crecen un paso."
+      }
+    },
+    "bruma": {
+      "looks": [
+        "",
+        "Bufanda de niebla",
+        "Farolito en la cintura",
+        "Capa del barco",
+        "Corona de luna"
+      ],
+      "perks": {
+        "3": "Ojos de noche: de noche junta materiales por su cuenta tan rápido como con tus órdenes.",
+        "5": "Vela encendida: mientras ella vigila, las demás descansan el doble de rápido."
+      }
     }
   }
 }

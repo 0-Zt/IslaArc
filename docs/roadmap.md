@@ -327,6 +327,17 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Diario → Hallazgos → Cielo y visitas:** 8 cosas por ver (+6 ★ al completar). El reloj muestra el clima y se puede apagar en Ajustes.
 - Sonido de lluvia y de viento. Código: `src/render/skyfx.ts`, `src/game/weather.ts`, `src/game/visits.ts`.
 
+## La quinta mano (v0.27)
+
+- **El mar bravo, rehecho:** el muro de olas era una fila de bloques sueltos sobre una mancha oscura. Ahora es una franja de mar con olas continuas que ruedan hacia la isla, con la espuma en la cresta y rocas negras que explican por qué está ahí. Nace suave del mar en calma, baja con la caracola débil y se abre en un paso limpio con la afinada. La isla del faro que se ve al fondo también es nueva. Todo se calcula en la tarjeta gráfica (`src/world/sea.ts`).
+- **Capítulo 14, siete objetivos:** el barco sin luces vuelve cada noche con su propia niebla (aunque el clima esté apagado) y espera frente a la playa. En el muelle se puede esperar la noche.
+- **El barco** (`src/data/barco.json`): cubierta de 13×16 con tres faroles, cada uno con un paso distinto (algas para Musgo, una caja para Arci, una grieta), agua para Marea, dos cofres, la bitácora y el camarote con la lámpara.
+- **Bruma:** quinta figura completa: cinco niveles con sus detalles, frases con las demás, carta en el Diario. No duerme, trabaja de noche. Nivel 3: de noche junta igual de rápido que con órdenes. Nivel 5: las demás descansan el doble de rápido.
+- **En combate:** *Eco* quita calor y convierte un golpe a todos en uno a una sola figura; *Esfumarse* hace fallar un golpe a una sola figura. Con cinco figuras, los enemigos resisten un 30 % más.
+- **En las Profundidades:** rejas que solo cruza Bruma y puentes de niebla que ella revela para todos. La cuerda del piso 1 baja directo a la puerta.
+- **La puerta se abre** y detrás está el mirador sobre la ciudad de arcilla.
+- **Arreglado:** al recargar, Brasa volvía a las ruinas y se quedaba esperando órdenes; ahora aparece junto al horno.
+
 ## Pendiente
 
 - **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.
@@ -334,7 +345,7 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
 - **Hierba alta en la isla principal**, un modelo de verdad para el faro que se ve desde el mar, revisar la dificultad del gólem.
-- **Siguiente:** el origen: la ciudad de los Alfareros, la quinta figura y el final (después de las propuestas de docs/propuesta-isla-viva.md). El orden completo está en docs/vision.md y docs/plan-figuras.md.
+- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.28), y capítulo 16, El horno del mundo, con el final (v0.29). La historia aprobada está en docs/vision.md.
 
 ## Decisiones tomadas
 

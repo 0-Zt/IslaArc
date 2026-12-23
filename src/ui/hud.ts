@@ -236,11 +236,12 @@ export function refreshHUD(dt = 0) {
   if ($('goalT').textContent !== gt) $('goalT').textContent = gt;
   const hint = g && !place ? g.hint : undefined;
   // crew portraits
-  const lockedHint = !S.flags.musgoFree ? (S.flags.claroVisto ? 'Enterrado en el claro' : 'Alguien falta') : !S.ruins.awake ? (S.flags.islote ? 'Duerme en las ruinas' : 'Algo brilla mar adentro') : '';
+  const lockedHint = !S.flags.musgoFree ? (S.flags.claroVisto ? 'Enterrado en el claro' : 'Alguien falta') : !S.ruins.awake ? (S.flags.islote ? 'Duerme en las ruinas' : 'Algo brilla mar adentro') : S.flags.puertaAlfareros && !S.crew.includes('bruma') ? (S.flags.brumaVoz ? 'Falta terminarla en el horno de forja' : 'Una voz en la niebla') : '';
   const sig2 = crew.map(c => c.id + figLevel(c.id)).join() + '|' + lockedHint;
   const box = $('crewRow');
   if (box.dataset.sig !== sig2) {
     box.dataset.sig = sig2;
+    box.classList.toggle('five', crew.length > 4);
     const face = (id: CharId, name: string) => { const u = portrait(id); return u ? `<img src="${u}" alt="">` : `<em>${name[0]}</em>`; };
     box.innerHTML = crew.map(c => `<button class="wcard" data-c="${c.id}" style="--c:${c.def.color}"><span class="face">${face(c.id, c.def.name)}</span><b>${c.def.name}<i class="lv">${figLevel(c.id)}</i></b><span class="st"></span></button>`).join('')
       + (lockedHint ? `<button class="wcard locked" data-locked="${lockedHint}" aria-label="Figura por descubrir: ${lockedHint}"><span class="face"><em>?</em></span><b>???</b></button>` : '');

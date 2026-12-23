@@ -128,9 +128,9 @@ const TEAM = [
   { id: 'marea', name: 'Marea', color: '#4a86c0', skill: 'Ojo de agua', desc: 'Lo que vive en el agua se acerca antes a su anzuelo, y desde más lejos.', how: 'Una figura azul pintada en una vasija, pescando desde una balsa mar adentro.', when: () => (S.fish.vasija || 0) >= 4 || S.crew.includes('marea') },
   { id: 'golem', name: 'El gólem', color: '#4a3a30', skill: 'Guardián de la montaña', desc: 'Se quedó cuidando el corazón del volcán. Gracias a él, la caracola grande ya calma las olas, y fue él quien movió la roca que tapaba la bajada a las Profundidades.', how: 'Duerme en el río de lava, junto al pedestal de la caracola.', when: () => !!S.cave?.caracola },
   { id: 'ayudante', name: 'Los ayudantes', color: '#5a86c8', skill: 'Trabajan solos', desc: 'Figuritas de arcilla azul cocidas en el horno de forja. Cada una se queda en su puesto (cantera, leñera o criba) y produce aunque el equipo ande lejos.', how: 'Se cuecen en el horno de forja, con arcilla azul de las Profundidades.', when: () => !!S.flags.arcillaVista },
-  { id: 'espectro', name: '???', color: '#6a7488', skill: '???', desc: 'Dicen que un barco aparece de noche cuando el faro está apagado.', how: 'Más adelante.' },
+  { id: 'bruma', name: 'Bruma', color: '#a7b3ea', skill: 'Trabaja de noche', desc: 'No duerme: mientras las demás descansan, ella recoge ramas y cajas y junta materiales. En los combates hace fallar golpes y confunde al enemigo.', how: 'La quinta figura. Los Alfareros la dejaron a medias; dicen que un barco sin luces la busca de noche.' },
 ];
-const FIELD: Record<string, string> = { arci: 'empuja rocas (también al agua, a la lava y a los géiseres), tiende puentes de tablas.', musgo: 'aparta enredaderas, corta la hierba alta y los matorrales secos.', brasa: 'camina sobre las brasas y enciende el fuego (braseros, chimeneas, la forja).', marea: 'camina por el agua baja y enfría la lava que corre.' };
+const FIELD: Record<string, string> = { arci: 'empuja rocas (también al agua, a la lava y a los géiseres), tiende puentes de tablas.', musgo: 'aparta enredaderas, corta la hierba alta y los matorrales secos.', brasa: 'camina sobre las brasas y enciende el fuego (braseros, chimeneas, la forja).', marea: 'camina por el agua baja y enfría la lava que corre.', bruma: 'pasa entre las rejas y revela puentes de niebla (aparecen en las Profundidades).' };
 const UPS: Record<string, { flag: string; text: string }> = {
   musgo: { flag: 'semilla', text: 'Semilla antigua: puentes de raíces sobre las grietas, y lo que planta nace dos pasos más crecido.' },
   brasa: { flag: 'corazon', text: 'Corazón de magma: su luz llega lejos en la oscuridad, y funde mineral el doble de seguido.' },
@@ -151,8 +151,8 @@ function equipo() {
     const has = f.id === 'golem' ? !!S.flags.golemCalmo : f.id === 'ayudante' ? !!S.flags.ayudanteListo : S.crew.includes(f.id);
     const up = has && UPS[f.id]?.flag && S.flags[UPS[f.id].flag] ? `<br><span style="color:var(--good)">${UPS[f.id].text}</span>` : '';
     const field = has && FIELD[f.id] ? `<br>En exploración: ${FIELD[f.id]}` : '';
-    const grows = has && ['arci', 'musgo', 'brasa', 'marea'].includes(f.id);
-    const face = has && ['arci', 'musgo', 'brasa', 'marea'].includes(f.id) ? portrait(f.id as any) : '';
+    const grows = has && ['arci', 'musgo', 'brasa', 'marea', 'bruma'].includes(f.id);
+    const face = has && ['arci', 'musgo', 'brasa', 'marea', 'bruma'].includes(f.id) ? portrait(f.id as any) : '';
     h += `<div class="row${has ? '' : ' dim'}${grows ? ' growr' : ''}"><div class="dmedal" style="background:${face ? `radial-gradient(circle at 50% 30%,#fff8ea,${f.color} 140%)` : f.color};color:#fff">${face ? `<img src="${face}" alt="">` : has ? f.name[0] : '?'}</div><div class="info"><b>${has ? f.name : '???'} · ${has ? f.skill : 'habilidad oculta'}</b><small>${has ? f.desc : f.how}${field}${up}</small>${grows ? growCard(f.id) : ''}</div></div>`;
   }
   h += '<h3>Vecinos</h3>';

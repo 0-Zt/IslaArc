@@ -25,7 +25,9 @@ export type Weather = 'claro' | 'lluvia' | 'viento' | 'niebla';
 const KINDS = CLIMA.kinds as Record<string, { weight: number; seconds: number[]; start: string; end: string }>;
 const between = ([a, b]: number[]) => a + Math.random() * (b - a);
 const st = () => S.weather ||= { kind: 'claro', until: 0, next: S.time + CLIMA.firstAfter, bow: 0 };
-export const weather = (): Weather => gfx.weather ? st().kind as Weather : 'claro';
+/** Something calls the fog, whatever the sky was doing (the ship, in chapter 14). */
+export const called = { fog: false };
+export const weather = (): Weather => called.fog ? 'niebla' : gfx.weather ? st().kind as Weather : 'claro';
 export const WEATHER_NAME: Record<Weather, string> = { claro: 'Despejado', lluvia: 'Lluvia', viento: 'Viento fuerte', niebla: 'Niebla' };
 
 /** Something of the sky or a visitor was seen for the first time: it goes to the diary. */
@@ -89,7 +91,7 @@ export function tickWeather(dt: number, active: boolean) {
     if (w.kind === 'claro') { if (S.time >= w.next) startWeather(pickNext()); }
     else if (S.time >= w.until) startWeather('claro');
   } else if (w.kind === 'claro' && w.next < S.time + 20) w.next = S.time + 40;
-  const k = on_ ? w.kind : 'claro';
+  const k = called.fog ? 'niebla' : on_ ? w.kind : 'claro';
   goal.rain = k === 'lluvia' ? 1 : 0; goal.fog = k === 'niebla' ? 1 : 0; goal.wind = k === 'viento' ? 1 : 0; goal.bow = on_ && w.bow > S.time ? 1 : 0;
   setRainSound(active ? now.rain : 0, active ? now.wind : 0);
   // the figures: a leaf over the head, a word about the weather

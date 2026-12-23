@@ -1,5 +1,6 @@
 import { emit } from '../core/events';
 import { S, DATA, afford, pay, type Cost } from './state';
+import CAVE from '../data/cave.json';
 import INVENTIONS from '../data/inventions.json';
 
 /* Production at buildings: the furnace (ingots, bricks, glass), the sawmill (planks) and the
@@ -12,7 +13,10 @@ export const INV = INVENTIONS as Record<string, Invention>;
 export const MAX_QUEUE = 6;
 
 /** Recipes a building offers at its level (some appear or are replaced after an upgrade). */
-export const recipesAt = (type: string, lvl = 1) => Object.entries(RECIPES).filter(([, r]) => r.at === type && lvl >= (r.lvl || 1) && lvl <= (r.maxLvl || 99));
+export const recipesAt = (type: string, lvl = 1) => Object.entries(RECIPES).filter(([, r]) => r.at === type && lvl >= (r.lvl || 1) && lvl <= (r.maxLvl || 99) && (r.out !== 'bruma' || brumaReady())).sort(([a], [b]) => (b === 'bruma' ? 1 : 0) - (a === 'bruma' ? 1 : 0));
+/** The raw figurine hidden in the volcano cave: Bruma's body. */
+export const hasFigurine = () => !!S.cave?.relics?.includes((CAVE.floors[0] as { relic: { id: string } }).relic.id);
+const brumaReady = () => !!S.flags.brumaVoz && hasFigurine() && !S.flags.brumaHorno && !S.crew.includes('bruma');
 export const makesThings = (type: string) => type === 'horno' || type === 'aserradero' || type === 'taller';
 
 /** How long one job takes at this building, after inventions and helpers. */

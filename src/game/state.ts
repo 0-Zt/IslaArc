@@ -58,6 +58,7 @@ export interface State {
   faro?: CaveSave;                     // the lighthouse island (v0.18)
   ardiente?: CaveSave;                 // the burning island (v0.20)
   selva?: CaveSave;                    // the tangled jungle (v0.21)
+  barco?: CaveSave;                    // the ship without lights (v0.27)
   hondo?: CaveSave;                    // the Depths (v0.22): floors change on every visit (seed)
   trade?: { next: number; until: number; offers: { give: Record<string, number>; get: Record<string, number>; done?: boolean }[] };   // the trading boat (v0.22)
   weather?: { kind: string; until: number; next: number; bow: number };   // the sky (v0.26)

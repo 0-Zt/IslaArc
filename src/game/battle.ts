@@ -15,7 +15,7 @@ import { puff } from '../world/particles';
    who guards the forge (v0.20), the iguanas and the guardian of the roots (v0.21), and the quartz
    lizards of the Depths (v0.22). */
 
-type MoveId = 'pico' | 'cubrir' | 'musgo' | 'brotes' | 'absorber' | 'avivar' | 'agua' | 'neblina';
+type MoveId = 'pico' | 'cubrir' | 'musgo' | 'brotes' | 'absorber' | 'avivar' | 'agua' | 'neblina' | 'eco' | 'esfumar';
 /* descriptions name the enemy's bar (heat, anger) and its second phase (red-hot, in bloom) */
 const MOVES: Record<MoveId, { name: string; desc: (b: string, r: string, n: (v: number) => number) => string }> = {
   pico: { name: 'Golpe de pico', desc: (b, _r, n) => `Le quita ${n(10)} de ${b}` },
@@ -25,11 +25,13 @@ const MOVES: Record<MoveId, { name: string; desc: (b: string, r: string, n: (v: 
   absorber: { name: 'Absorber', desc: (b, _r, n) => `Se traga ${n(9)} de ${b} y recupera 5 de vida` },
   avivar: { name: 'Avivar', desc: () => 'El próximo ataque de otra figura pega ×1,6' },
   agua: { name: 'Chorro de agua', desc: (b, r, n) => `Baja ${n(9)} de ${b}; ${n(16)} si está ${r}` },
+  esfumar: { name: 'Esfumarse', desc: () => 'El próximo golpe contra una sola figura no le da a nadie' },
+  eco: { name: 'Eco', desc: (b, _r, n) => `Le quita ${n(8)} de ${b} y lo confunde: si iba a pegarles a todos, le pega a una` },
   neblina: { name: 'Neblina', desc: () => 'El próximo golpe pega la mitad y el equipo recupera 4' },
 };
-const KIT: Record<string, MoveId[]> = { arci: ['pico', 'cubrir'], musgo: ['musgo', 'brotes'], brasa: ['absorber', 'avivar'], marea: ['agua', 'neblina'] };
-const HP: Record<string, number> = { arci: 40, musgo: 34, brasa: 38, marea: 34 };
-const NAME: Record<string, string> = { arci: 'Arci', musgo: 'Musgo', brasa: 'Brasa', marea: 'Marea' };
+const KIT: Record<string, MoveId[]> = { arci: ['pico', 'cubrir'], musgo: ['musgo', 'brotes'], brasa: ['absorber', 'avivar'], marea: ['agua', 'neblina'], bruma: ['eco', 'esfumar'] };
+const HP: Record<string, number> = { arci: 40, musgo: 34, brasa: 38, marea: 34, bruma: 30 };
+const NAME: Record<string, string> = { arci: 'Arci', musgo: 'Musgo', brasa: 'Brasa', marea: 'Marea', bruma: 'Bruma' };
 
 /* what an enemy can do: hit one, hit everyone, or heat itself up again */
 type IntentId = 'puno' | 'pisoton' | 'ola' | 'puno2' | 'recalentar' | 'mordisco' | 'escupir' | 'enroscarse' | 'mordisco2' | 'lluvia' | 'coletazo' | 'colazo' | 'chillido' | 'sol' | 'latigo' | 'esporas' | 'raices' | 'espinas' | 'polen' | 'colaCristal' | 'destello' | 'esconderse';
@@ -102,7 +104,7 @@ interface Intent { id: IntentId; target: number }
 interface Fighter { c: Crew; id: string; hp: number; max: number; home: THREE.Vector3; down: boolean }
 let foe: FoeDef = FOES.golem;
 let fighters: Fighter[] = [], golem: Golem | null = null, heat = 100, phase = 1, intent: Intent = { id: 'puno', target: 0 };
-let turn = 0, state: 'off' | 'intro' | 'choose' | 'anim' | 'end' = 'off', cover = false, mist = false, boost = 0, reheated = false, round = 1;
+let turn = 0, state: 'off' | 'intro' | 'choose' | 'anim' | 'end' = 'off', cover = false, mist = false, fade = false, echo = false, boost = 0, reheated = false, round = 1;
 let onEnd: ((win: boolean) => void) | null = null, focus = new THREE.Vector3(), golemBase = new THREE.Vector3(), golemRotY = 0;
 let bt = 0; const timers: { at: number; r: () => void }[] = [];
 const wait = (s: number) => new Promise<void>(r => timers.push({ at: bt + s, r }));
@@ -146,11 +148,13 @@ function float(at: THREE.Vector3, text: string, cls: string) {
 /* ---------- start and end ---------- */
 export function startBattle(opts: { party: Crew[]; homes: THREE.Vector3[]; golem: Golem; onEnd: (win: boolean) => void; foe?: FoeId }) {
   ui();
-  foe = FOES[opts.foe || 'golem'];
+  // with the whole team of five the enemies hold out longer
+  const base = FOES[opts.foe || 'golem'], five = opts.party.length > 4 ? 1.3 : 1;
+  foe = { ...base, heat: Math.round(base.heat * five), red: Math.round(base.red * five) };
   golem = opts.golem; onEnd = opts.onEnd; golemBase.copy(golem.g.position); golemRotY = golem.g.rotation.y;
   fighters = opts.party.map((c, k) => ({ c, id: c.id, hp: (HP[c.id] || 36) + bonusHp(c.id), max: (HP[c.id] || 36) + bonusHp(c.id), home: opts.homes[k].clone(), down: false }));
   for (const f of fighters) { f.c.root.position.copy(f.home); f.c.dir = Math.PI; f.c.root.rotation.set(0, Math.PI, 0); setFigureAnim(f.c, 'idle'); }
-  heat = foe.heat; phase = 1; turn = 0; cover = false; mist = false; boost = 0; reheated = false; round = 1; calm = false; strike = 0;
+  heat = foe.heat; phase = 1; turn = 0; cover = false; mist = false; fade = false; echo = false; boost = 0; reheated = false; round = 1; calm = false; strike = 0;
   const gw = golem.g.getWorldPosition(new THREE.Vector3());
   const mid = opts.homes.reduce((a, h) => a.add(h), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, opts.homes.length));
   focus.copy(gw).add(mid).multiplyScalar(0.5);
@@ -164,7 +168,7 @@ export function startBattle(opts: { party: Crew[]; homes: THREE.Vector3[]; golem
     poseTo = 1; for (const e of golem!.eyes) e.material = GLOW.eyeOn; sfx('roar', foe.golem ? 1 : 0.6);
     puff(gw.x, 1.2, gw.z, foe.bar ? '#6fb04a' : foe.golem ? '#3a2c24' : '#ff9a40', 18, 2.4, 1.6, 0);
     await wait(1.2);
-    log(foe === FOES.golem ? '¡El gólem despierta! Elige qué hace cada figura. Arriba ves lo que hará el gólem después.' : `¡${foe.name}! Elige qué hace cada figura. Arriba ves lo que hará después.`);
+    log(foe.name === FOES.golem.name ? '¡El gólem despierta! Elige qué hace cada figura. Arriba ves lo que hará el gólem después.' : `¡${foe.name}! Elige qué hace cada figura. Arriba ves lo que hará después.`);
     intent = pickIntent(); turn = firstAlive(0); state = 'choose'; render();
   })();
 }
@@ -252,6 +256,16 @@ async function act(f: Fighter, m: MoveId) {
       for (const o of alive()) { const h = Math.min(4, o.max - o.hp); o.hp += h; if (h) float(o.home.clone().setY(1.3), `+${h}`, 'heal'); puff(o.home.x, 0.6, o.home.z, '#e8f4ff', 10, 0.9, 1.2, 0); }
       await wait(0.8); break;
     }
+    case 'eco': {
+      echo = true; log('Bruma hace sonar un eco a su espalda. ¿De dónde vino eso?'); sfx('shell', 0.3); await lunge(f);
+      const g = golemAt(1); for (const s of [-1, 1]) puff(g.x + s * 1.1, 1, g.z, '#e4ecfb', 10, 1, 1.2, 0);
+      cool(Math.round(8 * mult)); if (fan > 1) boost = 0; await wait(0.5); break;
+    }
+    case 'esfumar': {
+      fade = true; log('Bruma envuelve al equipo en niebla: el próximo golpe a una sola figura fallará.'); sfx('whoosh', 0.6);
+      for (const o of alive()) puff(o.home.x, 0.5, o.home.z, '#eef3ff', 12, 0.8, 1.3, 0);
+      f.c.cheer = 0.5; await wait(0.8); break;
+    }
     case 'brotes': {
       log('Brotes verdes salen del suelo y curan al equipo.'); sfx('heal');
       for (const o of fighters) {
@@ -289,9 +303,11 @@ async function foeTurn() {
   const target = t && !t.down ? t : alive()[0];
   const d = INTENTS[intent.id];
   log(d.log(NAME[target.id]));
-  if (d.kind === 'one') {
-    armR = 1; sfx('whoosh'); await wait(0.6); armR = -0.5; strike = 1; shake = 0.6; sfx('bighit');
-    await hurt(target, d.n); await wait(0.7); armR = 0;
+  const single = d.kind === 'one' || (d.kind === 'all' && echo);
+  if (single) {
+    if (d.kind === 'all') { await wait(0.5); log(`Sigue el eco y se equivoca: va solo por ${NAME[target.id]}.`); }
+    armR = 1; sfx('whoosh'); await wait(0.6); armR = -0.5; strike = 1; shake = 0.6; sfx(fade ? 'whoosh' : 'bighit');
+    if (fade) { log(`El golpe atraviesa la niebla. ¡${NAME[target.id]} no estaba ahí!`); float(target.home.clone().setY(1.4), 'falla', 'heal'); puff(target.home.x, 0.6, target.home.z, '#eef3ff', 14, 1.4, 1.2, 0); } else await hurt(target, d.n); await wait(0.7); armR = 0;
   } else if (d.kind === 'all') {
     armR = armL = 1; hop = 1; sfx('whoosh'); await wait(0.6); armR = armL = -0.5; shake = 0.8; sfx('bighit');
     const g = golemAt(0), lava = intent.id === 'ola' || intent.id === 'lluvia' || intent.id === 'escupir';
@@ -302,7 +318,7 @@ async function foeTurn() {
     reheated = true; sfx(foe.bar ? 'heal' : 'fire'); heat = Math.min(foe.heat, heat + d.n); float(golemAt(1.6), `+${d.n} ${barName().toLowerCase()}`, 'dmg');
     const g = golemAt(1); puff(g.x, 1, g.z, foe.bar ? '#8ad96b' : '#ffb040', 16, 2, 1, 0); await wait(1);
   }
-  cover = false; mist = false; render();
+  cover = false; mist = false; fade = false; echo = false; render();
 }
 
 /* ---------- every frame ---------- */

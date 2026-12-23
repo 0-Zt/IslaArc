@@ -1,5 +1,5 @@
 import './style.css';
-import { on } from './core/events';
+import { on, emit } from './core/events';
 import {
   renderer, scene, camera, controls, resize, render, flyTo, cancelFly, lockPixelRatio, benchRender, setGfx, sun, placeSun, applyTime, adaptResolution, tickShadows, pixelRatio, focusOn, gfx, tickFly,
 } from './render/renderer';
@@ -29,7 +29,7 @@ import { spawnGrove, tickGrove, ancients, mound } from './game/grove';
 import { onTreeFallen, tickForest, clearForest, setOccupiedTest, restoreForest, markForestZone, buildForestEdge, forestStats, growing } from './game/forest';
 import { restorePaths, restoreMarks, clearMarks, exitMarkMode, marks } from './game/marks';
 import { restoreExpansions, restoreSites, clearSites, exitExpandMode, pulseMarkers, sites, startSite } from './game/expansion';
-import { startInvention } from './game/production';
+import { startInvention, hasFigurine } from './game/production';
 import { checkGoals } from './game/goals';
 import { initProgress, checkAchievements, addStars } from './game/progress';
 import { fillBoard } from './game/board';
@@ -102,8 +102,10 @@ function newGame(state: typeof S | null) {
   const start = path === null ? landTiles().find(walkable)! : path.length ? path[path.length - 1] : c0;
   spawnCrew('arci', start);
   if (S.flags.musgoFree && grove) spawnCrew('musgo', grove.center);
-  if (S.ruins.awake && brasaSpot()) spawnCrew('brasa', brasaSpot()!);
+  if (S.ruins.awake && brasaSpot()) spawnCrew('brasa', byOven() || brasaSpot()!);   // home, by the fire: in the ruins she would only wait for orders
   if (S.crew.includes('marea')) { const p = pierTile(); if (p) spawnCrew('marea', p); }
+  if (S.crew.includes('bruma')) spawnCrew('bruma', byOven() || start);
+  else if (S.flags.brumaHorno && !buildings.some(b => b.jobs.includes('bruma'))) S.flags.brumaHorno = false;
   openPath(start, bfs);
   checkReach(start, bfs, true);
   controls.target.set(start.wx, 0.5, start.wz);
@@ -180,6 +182,25 @@ function pierTile(): Tile | null {
 setExitPoint(() => { const p = pierTile(); return p ? new THREE.Vector3(p.wx, 0.5, p.wz) : null; }, 'faro');
 setExitPoint(() => { const t = archTile(); return t ? new THREE.Vector3(t.wx, 0.5, t.wz) : null; }, 'ardiente');
 setExitPoint(() => { const p = pierTile(); return p ? new THREE.Vector3(p.wx, 0.5, p.wz) : null; }, 'selva');
+/** A free tile next to the furnace. */
+function byOven() {
+  const h = buildings.find(b => b.type === 'horno'); if (!h) return null;
+  for (const q of h.tiles) for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1]]) { const t = tileAt(q.i + a, q.j + b); if (t && walkable(t) && !t.ruin && Math.abs(t.h - q.h) <= 1 && !crew.some(c => tileUnder(c.root.position.x, c.root.position.z) === t)) return t; }
+  return null;
+}
+setExitPoint(() => { const p = pierTile(); return p ? new THREE.Vector3(p.wx, 0.5, p.wz) : null; }, 'barco');
+on('board', () => enterZone('barco'));
+on('brumaNace', () => {
+  if (S.crew.includes('bruma')) return;
+  // she joins late: she already knows part of what the others learned
+  S.crew.push('bruma'); S.xp.bruma = Math.round(Math.min(...S.crew.filter(q => q !== 'bruma').map(q => S.xp[q] || 0)) * 0.6);
+  const p = byOven() || tileUnder(crew[0].root.position.x, crew[0].root.position.z); if (!p) return;
+  const m = spawnCrew('bruma', p); m.anim = 'wave'; m.t = 0; setTimeout(() => { if (!m.job) m.anim = 'idle'; }, 2600);
+  puff(p.wx, 1.2, p.wz, '#eef3ff', 40, 2.2, 2, 0.5); sfx('level'); for (const c of crew) if (c !== m) c.cheer = 2;
+  setTimeout(() => emit('story', 'brumaNace'), 1400); emit('changed'); persist();
+});
+let figurineTold = false;
+on('changed', () => { if (!figurineTold && S.flags.brumaVoz && !S.flags.recetaVista && hasFigurine() && !caveActive()) { figurineTold = true; S.flags.recetaVista = true; setTimeout(() => emit('story', 'brumaReceta'), 1200); } });
 on('mareaJoins', () => {
   if (crew.some(c => c.id === 'marea')) return;
   const p = pierTile() || tileUnder(crew[0].root.position.x, crew[0].root.position.z); if (!p) return;

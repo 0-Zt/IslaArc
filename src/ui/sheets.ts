@@ -1,3 +1,4 @@
+import { portrait } from './portraits';
 import { on } from '../core/events';
 import { sfx, setVolumes } from '../audio/sfx';
 import { exportSave, importSave } from '../game/state';
@@ -22,6 +23,8 @@ import { LORE_TEXT } from '../game/beach';
 import { STORY, startFishing } from '../game/fishing';
 import { startSailing, hasRaft } from '../game/raft';
 import { enterZone } from '../game/cave';
+import { shipCalls } from '../game/visits';
+import { waitForNight, waitingNight, isNight } from '../render/daynight';
 import { offers, trade, traderHere } from '../game/trader';
 import { assignIdleBuilder } from '../game/crew';
 import { ICONS } from '../assets/buildings';
@@ -133,10 +136,10 @@ function render() {
     h += `<h2>${b.type === 'horno' && b.lvl >= 3 ? 'Horno de forja' : d.name}${b.lvl > 1 ? ` · nivel ${b.lvl}` : ''}</h2><p>${b.type === 'horno' && b.lvl >= 3 ? 'Fuego de los Alfareros: dos fuegos y todo sale el doble de rápido' : b.type === 'horno' && b.lvl >= 2 ? 'Con dos fuegos hace dos cosas a la vez' : 'Cada cosa se hace una tras otra'}; puedes dejar hasta ${MAX_QUEUE} en cola.${b.type === 'horno' ? (S.crew.includes('brasa') ? ' Toca a Brasa y luego el horno: avivará el fuego y todo sale el doble de rápido.' : '') : ''}</p>`;
     const fires = b.type === 'horno' && b.lvl >= 2 ? 2 : 1;
     if (!isDone(b)) h += '<p><b>En obra:</b> mientras se mejora no trabaja; la cola sigue después.</p>';
-    if (b.jobs.length) h += `<div class="qline">${b.jobs.map((j, k) => { const o = jobInfo(j).out; return `<span class="q${k < fires ? ' now' : ''}">${o ? `<img src="${(ICON as any)[o]}" alt="">` : ''}</span>`; }).join('')}<div class="bar"><i id="hbar" style="width:${Math.round(b.prog * 100)}%"></i></div>${fires > 1 && b.jobs.length > 1 ? `<div class="bar"><i style="width:${Math.round(b.prog2 * 100)}%"></i></div>` : ''}</div>`;
+    if (b.jobs.length) h += `<div class="qline">${b.jobs.map((j, k) => { const o = jobInfo(j).out; return `<span class="q${k < fires ? ' now' : ''}">${o ? `<img src="${o === 'bruma' ? portrait('bruma') : (ICON as any)[o]}" alt="">` : ''}</span>`; }).join('')}<div class="bar"><i id="hbar" style="width:${Math.round(b.prog * 100)}%"></i></div>${fires > 1 && b.jobs.length > 1 ? `<div class="bar"><i style="width:${Math.round(b.prog2 * 100)}%"></i></div>` : ''}</div>`;
     for (const [id, r] of recipesAt(b.type, b.lvl)) {
       const ok = afford(r.cost) && b.jobs.length < MAX_QUEUE;
-      h += fold('r:' + id, `<img class="pix" src="${(ICON as any)[r.out]}" alt="">`, r.name, r.desc, `${r.seconds} s`, costHTML(r.cost), `<button class="btn${ok ? ' main' : ''}" data-recipe="${id}" ${ok ? '' : 'disabled'}>Hacer</button>`);
+      h += fold('r:' + id, r.out === 'bruma' ? `<img class="face" src="${portrait('bruma')}" alt="">` : `<img class="pix" src="${(ICON as any)[r.out]}" alt="">`, r.name, r.desc, `${r.seconds} s`, costHTML(r.cost), `<button class="btn${ok ? ' main' : ''}" data-recipe="${id}" ${ok ? '' : 'disabled'}>Hacer</button>`);
     }
     if (b.type === 'horno' && S.res.mineral < 2) h += '<p>El mineral sale al picar las rocas grises con vetas azules.</p>';
     h += upgradeHTML(b);
@@ -154,6 +157,7 @@ function render() {
     h += `<h2>Muelle</h2><p>Desde la punta se pesca lo que el mar devuelve.${raft ? ' La balsa de Marea espera amarrada al final.' : ''}</p>`
       + `<div class="row"><div class="thumb">${ICONS.anzuelo}</div><div class="info"><b>Pescar desde el muelle</b><small>Orilla y aguas medias. Lanza cerca de una sombra y toca cuando el corcho se hunda.</small></div><button class="btn main" data-act="fish">Pescar</button></div>`
       + (raft ? `<div class="row"><div class="thumb"><img class="pix" src="${(XICON as any).balsa}" alt=""></div><div class="info"><b>Zarpar en la balsa</b><small>Toca el mar para navegar. En las manchas oscuras está lo más raro.</small></div><button class="btn main" data-act="sail">Zarpar</button></div>` : '')
+      + (shipCalls() && !isNight() ? `<div class="row"><div class="thumb"><img class="face" src="${portrait('bruma')}" alt=""></div><div class="info"><b>Esperar la niebla</b><small>El barco sin luces vuelve de noche, frente a la playa.</small></div><button class="btn main" data-act="niebla" ${waitingNight() ? 'disabled' : ''}>Esperar</button></div>` : '')
       + (S.flags.faroVisitado ? `<div class="row"><div class="thumb"><img class="pix" src="${(XICON as any).faro || (XICON as any).balsa}" alt=""></div><div class="info"><b>Ir a la isla del faro</b><small>La balsa ya conoce el paso entre las olas.</small></div><button class="btn main" data-act="faro">Viajar</button></div>` : '')
       + (S.flags.selvaVista ? `<div class="row"><div class="thumb"><img class="pix" src="${(XICON as any).semillaCeibo || (XICON as any).balsa}" alt=""></div><div class="info"><b>Ir a la Selva Enredada</b><small>Al oeste del faro. La balsa sigue el olor a flores.</small></div><button class="btn main" data-act="selva">Viajar</button></div>` : '')
       + (traderHere() ? `<h3>El barco de Tito</h3><p>Tito cambia lo que te sobra por cosas difíciles de encontrar. Cada trueque, una vez por visita.</p>` + offers().map((o, i) => {
@@ -260,8 +264,8 @@ function render() {
     h += diarioHTML();
   } else if (type === 'fin') {
     const m = Math.max(1, Math.round(S.time / 60));
-    h += `<h2>La puerta de los Alfareros</h2><p>De la primera rama a la puerta sellada en ${m < 120 ? `unos ${m} minutos` : `unas ${Math.round(m / 60)} horas`}: despertaste a Musgo y a Brasa, encendiste el faro con Marea, avivaste la forja, despertaste al Ceibo y bajaste diez pisos bajo la montaña.</p>`
-      + '<p>Aquí termina esta versión. Lo que viene: el origen, del otro lado de la puerta, y la quinta mano. Mientras, las Profundidades cambian en cada visita, los ayudantes trabajan y Tito vuelve con trueques nuevos.</p>'
+    h += `<h2>La ciudad de arcilla</h2><p>De la primera rama a la puerta abierta en ${m < 120 ? `unos ${m} minutos` : `unas ${Math.round(m / 60)} horas`}. Las figuras eran cuatro y ahora son cinco.</p>`
+      + '<p>Aquí termina esta versión. En la próxima se baja a la ciudad. Mientras tanto, Bruma trabaja de noche, y en las Profundidades hay rejas y puentes que solo ella puede pasar.</p>'
       + '<button class="btn main" data-act="close" style="width:100%">Seguir jugando</button>';
   }
   $('sheet').innerHTML = h;
@@ -307,6 +311,7 @@ export function initSheetEvents() {
     if (b.dataset.recipe && arg) { if (!smelt(arg, b.dataset.recipe)) toast('No se puede ahora'); render(); return; }
     if (b.dataset.invent && arg) { const r = startInvention(b.dataset.invent, arg.jobs); if (r) toast(r); render(); return; }
     if (b.dataset.act === 'fish' && arg) { const m = arg; closeSheet(); const r = startFishing(m); if (r) toast(r); return; }
+    if (b.dataset.act === 'niebla') { closeSheet(); waitForNight(); return; }
     if (b.dataset.act === 'faro') { closeSheet(); enterZone('faro'); return; }
     if (b.dataset.act === 'selva') { closeSheet(); enterZone('selva'); return; }
     if (b.dataset.act === 'sail' && arg) { const m = arg; closeSheet(); const r = startSailing(m); if (r) toast(r); return; }

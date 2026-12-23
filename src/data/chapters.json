@@ -769,9 +769,62 @@
     ]
   },
   {
+    "id": "quinta",
+    "title": "La quinta mano",
+    "desc": "Un barco sin luces vuelve en la niebla. A bordo viaja lo que le falta a la última figura.",
+    "reward": {
+      "stars": 8,
+      "text": "Bruma vive en la isla y la puerta de los Alfareros está abierta"
+    },
+    "stages": [
+      {
+        "name": "El barco sin luces",
+        "n": 3
+      },
+      {
+        "name": "La figura a medias",
+        "n": 2
+      },
+      {
+        "name": "La puerta",
+        "n": 2
+      }
+    ],
+    "goals": [
+      {
+        "id": "bruNiebla",
+        "text": "De noche entra la niebla: toca el barco sin luces"
+      },
+      {
+        "id": "bruFaroles",
+        "text": "Enciende los tres faroles del barco"
+      },
+      {
+        "id": "bruVoz",
+        "text": "Entra al camarote y escucha la lámpara"
+      },
+      {
+        "id": "bruFigurita",
+        "text": "Trae la figurita cruda del primer piso de la cueva"
+      },
+      {
+        "id": "bruCocer",
+        "text": "Termina a Bruma en el horno de forja"
+      },
+      {
+        "id": "bruMano",
+        "text": "Lleva a Bruma a la puerta de los Alfareros, en el piso 10"
+      },
+      {
+        "id": "bruCiudad",
+        "text": "Cruza la puerta y asómate"
+      }
+    ]
+  },
+  {
     "id": "origen",
-    "title": "El origen",
-    "desc": "Del otro lado de la puerta se oye el mar. Falta una quinta mano. (Próximamente.)",
+    "title": "La ciudad de arcilla",
+    "desc": "Una ciudad encendida y vacía, hecha a la medida de las figuras. Alguien toca la campana.",
     "locked": true,
     "goals": []
   }

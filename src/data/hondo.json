@@ -273,5 +273,54 @@
       "rare": true
     }
   ],
-  "campDiario": "«Quinto día bajando. Los túneles cambian cada noche, así que dejamos una cuerda hasta arriba. Más abajo está la puerta: la sellamos con las cuatro manos, para que nadie la abra solo. Del otro lado se oye el mar.»"
+  "campDiario": "«Quinto día bajando. Los túneles cambian cada noche, así que dejamos una cuerda hasta arriba. Más abajo está la puerta: la sellamos con las cuatro manos, para que nadie la abra solo. Del otro lado se oye el mar.»",
+  "mirador": {
+    "name": "El mirador",
+    "theme": "mirador",
+    "door": "",
+    "intro": "",
+    "map": [
+      "#############",
+      "#|||||$|||||#",
+      "#...........#",
+      "#.*.......*.#",
+      "##.........##",
+      "###.......###",
+      "####.....####",
+      "#####...#####",
+      "######S######",
+      "#############"
+    ],
+    "decor": {
+      "mushrooms": [
+        [
+          2,
+          2
+        ],
+        [
+          10,
+          2
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          9,
+          4
+        ],
+        [
+          5,
+          6
+        ]
+      ],
+      "stalagmites": []
+    },
+    "lore": "",
+    "chest": {
+      "gives": {},
+      "stars": 0
+    },
+    "loreAt": {}
+  }
 }

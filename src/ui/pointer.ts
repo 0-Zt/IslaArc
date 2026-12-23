@@ -1,3 +1,5 @@
+import { shipAt } from '../game/visits';
+import { nightK } from '../render/daynight';
 import * as THREE from 'three';
 import { scene } from '../render/renderer';
 import { makeCanvas } from '../core/canvas';
@@ -81,6 +83,9 @@ export function pointerTarget(): THREE.Vector3 | null {
   }
   if (SEL_GOALS.has(g.id)) { if (sailingActive() || fishingActive()) return null; const m = done('muelle'); return m ? overBuilding(m) : null; }
   if (ARD_GOALS.has(g.id)) { const t = archTile(); return t && !sailingActive() ? new THREE.Vector3(t.wx, 2.6, t.wz) : null; }
+  if (g.id === 'bruNiebla' || g.id === 'bruFaroles' || g.id === 'bruVoz') { if (sailingActive() || fishingActive()) return null; const p = shipAt(); if (p) return p; const m = done('muelle'); return m && nightK < 0.5 ? overBuilding(m) : null; }
+  if (g.id === 'bruCocer') { const b = done('horno'); return b && !b.jobs.includes('bruma') && !b.up ? overBuilding(b) : null; }
+  if (g.id.startsWith('bru')) return sailingActive() || fishingActive() ? null : mouthTarget();
   if (HO_CAVE.has(g.id)) return sailingActive() || fishingActive() ? null : mouthTarget();
   if (g.id === 'hoAyudante') { const b = done('horno'); return b && !b.jobs.length && !b.up ? overBuilding(b) : null; }
   if (g.id === 'hoTrueque') { if (sailingActive() || fishingActive()) return null; const m = done('muelle'); return m ? overBuilding(m) : null; }

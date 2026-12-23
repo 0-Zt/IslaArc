@@ -179,12 +179,14 @@ export function smokePoint(b: Building) { return b.group.localToWorld(_v.copy(b.
 export function smelt(b: Building, recipe = 'lingote') {
   const R = RECIPES[recipe];
   if (!R || !isDone(b) || !afford(R.cost) || b.jobs.length >= MAX_QUEUE) return false;
+  if (R.out === 'bruma') { if (S.flags.brumaHorno || S.crew.includes('bruma')) return false; S.flags.brumaHorno = true; }
   pay(R.cost); b.jobs.push(recipe); emit('changed'); return true;
 }
 
 function finishJob(b: Building, job: string) {
   const v = smokePoint(b).clone();
   if (job.startsWith('inv:')) finishInvention(job.slice(4));
+  else if (job === 'bruma') emit('brumaNace', b);
   else {
     const R = RECIPES[job], out = R.out as ResKey, n = R.n || 1;
     if (out === 'lingote') S.made += n;

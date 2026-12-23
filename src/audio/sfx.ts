@@ -42,7 +42,7 @@ function tone(t: number, f0: number, f1: number, dur: number, gain: number, type
   o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
 }
 
-export type Sfx = 'chop' | 'pick' | 'dig' | 'hammer' | 'fall' | 'pop' | 'coin' | 'level' | 'solve' | 'splash' | 'fire' | 'tap' | 'cast' | 'plop' | 'nibble' | 'bite' | 'catch' | 'snap'
+export type Sfx = 'bell' | 'chop' | 'pick' | 'dig' | 'hammer' | 'fall' | 'pop' | 'coin' | 'level' | 'solve' | 'splash' | 'fire' | 'tap' | 'cast' | 'plop' | 'nibble' | 'bite' | 'catch' | 'snap'
   | 'flap' | 'squeak' | 'step' | 'bubble' | 'crack' | 'hit' | 'bighit' | 'heal' | 'roar' | 'whoosh' | 'shell' | 'guard' | 'steam' | 'rumble';
 let lastPop = 0;
 export function sfx(kind: Sfx, vol = 1) {
@@ -58,6 +58,7 @@ export function sfx(kind: Sfx, vol = 1) {
     case 'coin': [0, 0.07, 0.14].forEach((d, k) => tone(t + d, [880, 1109, 1319][k], [880, 1109, 1319][k], 0.18, 0.15 * vol, 'triangle')); break;
     case 'level': [0, 0.1, 0.2, 0.34].forEach((d, k) => tone(t + d, [523, 659, 784, 1047][k], [523, 659, 784, 1047][k], 0.3, 0.16 * vol, 'triangle')); break;
     case 'solve': [0, 0.12, 0.24].forEach((d, k) => tone(t + d, [392, 587, 784][k], [392, 587, 784][k] * 1.01, 0.5, 0.14 * vol, 'sine')); noise(t + 0.2, 0.8, 3000, 0.6, 0.08 * vol, 'highpass'); break;
+    case 'bell': [[262, 3.2, 0.16], [526, 2.4, 0.09], [661, 1.9, 0.06], [1050, 1.1, 0.04]].forEach(([f, d, v]) => tone(t, f, f * 0.998, d, v * vol, 'sine')); break;
     case 'splash': noise(t, 0.35, 1200, 0.6, 0.35 * vol, 'lowpass'); break;
     case 'fire': noise(t, 0.25, 600, 0.5, 0.2 * vol, 'lowpass'); break;
     case 'tap': tone(t, 1200, 900, 0.04, 0.06 * vol, 'sine'); break;

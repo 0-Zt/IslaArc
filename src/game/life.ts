@@ -65,6 +65,7 @@ const LIKES: Record<string, Record<string, number>> = {
   arci: { build: 1.5, rock: 1.15, soil: 1.1, charlar: 1.1 },
   musgo: { tree: 1.2, plant: 1.5, cuidar: 2.4, rock: 0.8, sentarse: 1.1 },
   brasa: { rock: 1.25, avivar: 1.5, sentarse: 1.3, sand: 0.7, mar: 0.3, dormir: 0.7 },
+  bruma: { recoger: 1.6, soil: 1.3, mar: 1.8, charlar: 0.8, sentarse: 0.9, tree: 0.7 },
   marea: { sand: 1.4, recoger: 1.4, mar: 2.6, rock: 0.7, cuidar: 1.3 },
 };
 const GATHERS = NEED.map(([k]) => k);   // work that can wait for a chat
@@ -79,7 +80,8 @@ function gatherSpot(c: Crew, kind: JobKind, here: Tile): Tile | null {
 }
 
 function options(c: Crew, here: Tile): Option[] {
-  const out: Option[] = [], night = nightK, tired = 1 - (c.energy ?? 1);
+  const out: Option[] = [], night = c.id === 'bruma' ? 0 : nightK,   // Bruma never sleeps: the night is when she works
+     tired = 1 - (c.energy ?? 1);
   const add = (act: string, score: number, run: () => boolean) => out.push({ act, score: score * (LIKES[c.id]?.[act] ?? 1) + rnd(0.22) - (recent.get(c) === act ? 0.18 : 0), run });
   const day = 1 - 0.75 * night, fit = day * (1 - 0.5 * tired);
 
@@ -195,9 +197,10 @@ export function tickLife(dt: number, awake: boolean) {
     if (rain === 45) puff(p.x, p.y + 1.1, p.z, '#8ecbf0', 14, 1.6, 1.6, p.y);
   }
   tickTalks(dt);
+  const watch = nightK > 0.5 && hasPerk('bruma', 5) && crew.some(c => c.id === 'bruma');
   for (const c of crew) {
     const resting = c.life?.anim === 'sleep' || c.life?.anim === 'sit';
-    c.energy = Math.max(0, Math.min(1, (c.energy ?? 0.6 + rnd(0.4)) + dt * (c.anim === 'work' ? -1 / 150 : resting ? 1 / 30 : 1 / 240)));
+    c.energy = Math.max(0, Math.min(1, (c.energy ?? 0.6 + rnd(0.4)) + dt * (c.anim === 'work' ? -1 / 150 : resting ? (watch ? 1 / 15 : 1 / 30) : 1 / 240)));
     // a figure that the player has just picked waits for the order
     if (selected === c.id) { if (c.life) halt(c); c.rest = 3; continue; }
     if (c.life) { tickOne(c, dt); continue; }

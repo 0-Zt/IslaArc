@@ -1,3 +1,4 @@
+import { hasFigurine } from './production';
 import { on, emit } from '../core/events';
 import { S, DATA } from './state';
 import { has, buildings, isDone, levelOf } from './buildings';
@@ -137,6 +138,13 @@ const CHECK: Record<string, () => boolean> = {
   hoTrueque: () => (S.stats.trueques || 0) > 0,
   hoCampamento: () => !!S.flags.campamento,
   hoPuerta: () => !!S.flags.puertaAlfareros,
+  bruNiebla: () => !!S.flags.barcoVisitado,
+  bruFaroles: () => !!S.flags.barcoFaroles,
+  bruVoz: () => !!S.flags.brumaVoz,
+  bruFigurita: () => hasFigurine(),
+  bruCocer: () => S.crew.includes('bruma'),
+  bruMano: () => !!S.flags.quintaMano,
+  bruCiudad: () => !!S.flags.ciudadVista,
 };
 /** Guardians of the second cave floor already looking at the altar. */
 const statuesRight = () => { const f = S.cave?.f[1]; return f ? (CAVE.floors[1].statues || []).filter(s => f.dirs[`${s.x},${s.z}`] === s.want).length : 0; };
@@ -182,6 +190,7 @@ export function checkGoals(quiet = false) {
   }
   if (!advanced || quiet) return;
   emit('goalAdvanced', bigStep);
+  if (S.goal < GOALS.length) S.done = false;   // a new version brought new chapters
   if (S.goal >= GOALS.length && !S.done) { S.done = true; emit('finished'); }
 }
 on('changed', () => checkGoals());

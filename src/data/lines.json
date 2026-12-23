@@ -1,33 +1,200 @@
 {
   "chat": [
-    ["¿Oíste el mar anoche?", "Sí. Sonaba como si cantara."],
-    ["¿Qué hacemos mañana?", "Lo mismo, pero más alto."],
-    ["Se te cayó un pedacito.", "¡No lo pises! Es mío."],
-    ["¿Cuentas nubes?", "Voy en la tercera."],
-    ["Hueles a tierra mojada.", "Gracias."],
-    ["¿De qué lado sale el sol?", "Del que no miro."],
-    ["¿Quién hizo la isla?", "Alguien con manos grandes."],
-    ["Una gaviota me miró feo.", "A mí también. Es personal."],
-    ["¿Hacemos una carrera?", "Cuando me baje el sueño."],
-    ["Soñé que era un jarrón.", "¿Y te rompías?"]
+    [
+      "¿Oíste el mar anoche?",
+      "Sí. Sonaba como si cantara."
+    ],
+    [
+      "¿Qué hacemos mañana?",
+      "Lo mismo, pero más alto."
+    ],
+    [
+      "Se te cayó un pedacito.",
+      "¡No lo pises! Es mío."
+    ],
+    [
+      "¿Cuentas nubes?",
+      "Voy en la tercera."
+    ],
+    [
+      "Hueles a tierra mojada.",
+      "Gracias."
+    ],
+    [
+      "¿De qué lado sale el sol?",
+      "Del que no miro."
+    ],
+    [
+      "¿Quién hizo la isla?",
+      "Alguien con manos grandes."
+    ],
+    [
+      "Una gaviota me miró feo.",
+      "A mí también. Es personal."
+    ],
+    [
+      "¿Hacemos una carrera?",
+      "Cuando me baje el sueño."
+    ],
+    [
+      "Soñé que era un jarrón.",
+      "¿Y te rompías?"
+    ]
   ],
   "pairs": {
-    "arci+musgo": [["Te creció algo en la cabeza.", "Se llama Rama."], ["¿Me prestas sombra?", "Siéntate, hay para dos."]],
-    "arci+brasa": [["¿No te quemas?", "Yo soy lo que quema."], ["El ladrillo quedó parejo.", "Lo cociné con cariño."]],
-    "arci+marea": [["¿Es muy hondo allá?", "Más que tus preguntas."], ["Cuidado, me ablandas.", "Solo un poquito."]],
-    "brasa+musgo": [["No te acerques tanto.", "Solo quería calentarme."], ["Hueles a pasto tostado.", "¡Fuiste tú!"]],
-    "brasa+marea": [["Si te toco, ¿me apago?", "Si me tocas, me voy en vapor."], ["¡Pssst!", "¿Fuiste tú o yo?"]],
-    "marea+musgo": [["¿Los riego hoy?", "Un poco, sin ahogarlos."], ["Las algas son tus primas.", "Lejanas. Nunca escriben."]]
+    "arci+musgo": [
+      [
+        "Te creció algo en la cabeza.",
+        "Se llama Rama."
+      ],
+      [
+        "¿Me prestas sombra?",
+        "Siéntate, hay para dos."
+      ]
+    ],
+    "arci+brasa": [
+      [
+        "¿No te quemas?",
+        "Yo soy lo que quema."
+      ],
+      [
+        "El ladrillo quedó parejo.",
+        "Lo cociné con cariño."
+      ]
+    ],
+    "arci+marea": [
+      [
+        "¿Es muy hondo allá?",
+        "Más que tus preguntas."
+      ],
+      [
+        "Cuidado, me ablandas.",
+        "Solo un poquito."
+      ]
+    ],
+    "brasa+musgo": [
+      [
+        "No te acerques tanto.",
+        "Solo quería calentarme."
+      ],
+      [
+        "Hueles a pasto tostado.",
+        "¡Fuiste tú!"
+      ]
+    ],
+    "brasa+marea": [
+      [
+        "Si te toco, ¿me apago?",
+        "Si me tocas, me voy en vapor."
+      ],
+      [
+        "¡Pssst!",
+        "¿Fuiste tú o yo?"
+      ]
+    ],
+    "marea+musgo": [
+      [
+        "¿Los riego hoy?",
+        "Un poco, sin ahogarlos."
+      ],
+      [
+        "Las algas son tus primas.",
+        "Lejanas. Nunca escriben."
+      ]
+    ],
+    "arci+bruma": [
+      [
+        "¿Te acuerdas de antes?",
+        "De antes, no. De ti, un poco."
+      ],
+      [
+        "Te hice un lugar en la casa.",
+        "¿Puedo dormir de pie?"
+      ]
+    ],
+    "brasa+bruma": [
+      [
+        "¿Tienes frío?",
+        "No sé. ¿Cómo se siente?"
+      ],
+      [
+        "Alumbras bonito.",
+        "Tú también, para ser tan pálida."
+      ]
+    ],
+    "bruma+marea": [
+      [
+        "Yo te escuchaba cantar.",
+        "¿Desde el barco? ¡Avísame!"
+      ],
+      [
+        "¿Extrañas el mar?",
+        "El mar me extraña a mí."
+      ]
+    ],
+    "bruma+musgo": [
+      [
+        "¿Los árboles duermen?",
+        "Todos menos ese."
+      ],
+      [
+        "Te creció musgo en el pie.",
+        "Es un regalo."
+      ]
+    ]
   },
   "solo": {
-    "arci": ["Aquí cabría una torre.", "Falta un ladrillo. Siempre falta uno.", "¡Qué bien está quedando!"],
-    "musgo": ["Creciste un poquito hoy.", "Shhh, los árboles duermen.", "Este pasto está contento."],
-    "brasa": ["Huele a pan.", "Todavía queda calor.", "Un fuego chico también sirve."],
-    "marea": ["La marea va a cambiar.", "Algo grande pasó por ahí.", "El agua se acuerda de todo."]
+    "arci": [
+      "Aquí cabría una torre.",
+      "Falta un ladrillo. Siempre falta uno.",
+      "¡Qué bien está quedando!"
+    ],
+    "musgo": [
+      "Creciste un poquito hoy.",
+      "Shhh, los árboles duermen.",
+      "Este pasto está contento."
+    ],
+    "brasa": [
+      "Huele a pan.",
+      "Todavía queda calor.",
+      "Un fuego chico también sirve."
+    ],
+    "marea": [
+      "La marea va a cambiar.",
+      "Algo grande pasó por ahí.",
+      "El agua se acuerda de todo."
+    ],
+    "bruma": [
+      "Tengo sombra. Mira.",
+      "De noche se oye todo.",
+      "Shhh… no, nada."
+    ]
   },
-  "night": ["Buenas noches, isla.", "Mañana seguimos.", "Cinco minutos más…"],
-  "full": ["No cabe nada más.", "¿Y si hacemos otro almacén?"],
-  "tired": ["Me siento un ratito.", "Uf. Mis piernas de barro."],
-  "built": ["¡Quedó hermoso!", "¡Bravo!", "¡Yo ayudé!"],
-  "work": { "tree": "Falta madera. ¡Voy!", "rock": "Falta piedra. ¡Voy!", "sand": "Voy por arena.", "soil": "Voy por tierra.", "build": "¡Esa obra es mía!", "avivar": "El horno tiene hambre.", "recoger": "¡Llegó una caja!" }
+  "night": [
+    "Buenas noches, isla.",
+    "Mañana seguimos.",
+    "Cinco minutos más…"
+  ],
+  "full": [
+    "No cabe nada más.",
+    "¿Y si hacemos otro almacén?"
+  ],
+  "tired": [
+    "Me siento un ratito.",
+    "Uf. Mis piernas de barro."
+  ],
+  "built": [
+    "¡Quedó hermoso!",
+    "¡Bravo!",
+    "¡Yo ayudé!"
+  ],
+  "work": {
+    "tree": "Falta madera. ¡Voy!",
+    "rock": "Falta piedra. ¡Voy!",
+    "sand": "Voy por arena.",
+    "soil": "Voy por tierra.",
+    "build": "¡Esa obra es mía!",
+    "avivar": "El horno tiene hambre.",
+    "recoger": "¡Llegó una caja!"
+  }
 }

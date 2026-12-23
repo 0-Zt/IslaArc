@@ -90,5 +90,19 @@
     "seconds": 40,
     "at": "horno",
     "lvl": 3
+  },
+  "bruma": {
+    "name": "Terminar a Bruma",
+    "desc": "La figurita cruda, con lo que decía el mural: tierra, una raíz, fuego y agua de mar en las algas",
+    "cost": {
+      "tierra": 15,
+      "semilla": 4,
+      "carbon": 5,
+      "algas": 4
+    },
+    "out": "bruma",
+    "seconds": 60,
+    "at": "horno",
+    "lvl": 3
   }
 }

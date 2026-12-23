@@ -5,10 +5,11 @@ import FARO from '../data/faro.json';
 import ARD from '../data/ardiente.json';
 import SEL from '../data/selva.json';
 import HONDO from '../data/hondo.json';
-import { genDepth, CAMP, DOOR } from './depths';
+import BARCO from '../data/barco.json';
+import { genDepth, CAMP, DOOR, VIEW } from './depths';
 import { scene, camera, controls, cancelFly, setCaveMode, inCaveLight, FR } from '../render/renderer';
 import { refreshDay } from '../render/daynight';
-import { buildFloor, lavaScroll, GLOW, DIR_ANGLE, CAVE_X, CAVE_Z, FARO_X, FARO_Z, ARD_X, ARD_Z, SEL_X, SEL_Z, HON_X, HON_Z, type FloorView, type Golem } from '../world/cavebuild';
+import { buildFloor, lavaScroll, GLOW, DIR_ANGLE, CAVE_X, CAVE_Z, FARO_X, FARO_Z, ARD_X, ARD_Z, SEL_X, SEL_Z, HON_X, HON_Z, BAR_X, BAR_Z, type FloorView, type Golem } from '../world/cavebuild';
 import { zoneLifeStart, zoneLifeStop, tickZoneLife } from '../world/zonelife';
 import { nightK } from '../render/daynight';
 import { vbox } from '../assets/voxel';
@@ -46,22 +47,23 @@ interface FloorDef {
   upgrade?: { id: string; who: string; name: string; text: string };
   chestAt?: Record<string, { gives: Record<string, number>; stars: number; flag?: string }>;
   loreAt?: Record<string, string | { title: string; text: string }>;
-  theme?: 'isla' | 'torre' | 'volcan' | 'cueva' | 'selva';
+  theme?: 'isla' | 'torre' | 'volcan' | 'cueva' | 'selva' | 'barco' | 'mirador';
   chimneys?: Record<string, { name: string; flag: string; plug?: string; blocked?: string }>;
   nest?: string; madre?: string; madreRest?: string; guardian?: string; guardianRest?: string;
   npc?: number[]; marks?: Record<string, string>; deep?: number;
   pieces?: Record<string, { id: string; name: string; text: string }>;
 }
-const CAVE_FLOORS = CAVE.floors as FloorDef[], FARO_FLOORS = FARO.floors as FloorDef[], ARD_FLOORS = ARD.floors as unknown as FloorDef[], SEL_FLOORS = SEL.floors as unknown as FloorDef[];
+const CAVE_FLOORS = CAVE.floors as FloorDef[], FARO_FLOORS = FARO.floors as FloorDef[], ARD_FLOORS = ARD.floors as unknown as FloorDef[], SEL_FLOORS = SEL.floors as unknown as FloorDef[], BAR_FLOORS = BARCO.floors as unknown as FloorDef[];
 /** The places explored cell by cell: the volcano cave and, from v0.18, the lighthouse island. */
-export type ZoneId = 'cueva' | 'faro' | 'ardiente' | 'selva' | 'hondo';
+export type ZoneId = 'cueva' | 'faro' | 'ardiente' | 'selva' | 'hondo' | 'barco';
 let zone: ZoneId = 'cueva';
 let FLOORS = CAVE_FLOORS;
 const K = (x: number, z: number) => `${x},${z}`;
 const cellsOf = (fi: number, c: string) => { const out: [number, number][] = []; FLOORS[fi].map.forEach((row, z) => [...row].forEach((ch, x) => { if (ch === c) out.push([x, z]); })); return out; };
 
 /* stories: the cave texts, the tablets and the lighthouse */
-Object.assign(STORY, CAVE.story, FARO.story, ARD.story, SEL.story, HONDO.story);
+Object.assign(STORY, CAVE.story, FARO.story, ARD.story, SEL.story, HONDO.story, BARCO.story);
+for (const [k, t] of Object.entries(BARCO.floors[0].loreAt)) { const [x, z] = k.split(',').map(Number); STORY[`bc0_${x}_${z}`] = t; }
 for (const f of FARO_FLOORS) for (const pc of Object.values(f.pieces || {})) STORY[pc.id] = { title: pc.name, text: pc.text };
 STORY.fa_sign = { title: 'Un letrero', text: FARO_FLOORS[0].lore.replace(/ — .*$/, '') };
 /** The three hidden relics, one behind a hollow wall on each floor (the cave collection). */
@@ -73,6 +75,7 @@ function loreKey(i: number, x: number, z: number) {
   if (zone === 'ardiente') return `ar${i}_${x}_${z}`;
   if (zone === 'selva') return `sv${i}_${x}_${z}`;
   if (zone === 'hondo') return `ho${i}_${x}_${z}`;
+  if (zone === 'barco') return `bc${i}_${x}_${z}`;
   if (f.loreAt?.[k]) return `cv${i}_${x}_${z}`;
   return `cv${i}_${cellsOf(i, 'L').filter(([a, b]) => !f.loreAt?.[K(a, b)]).findIndex(([a, b]) => a === x && b === z)}`;
 }
@@ -93,9 +96,9 @@ for (const r of SEL_RELICS) STORY[`rel_${r.id}`] = { title: r.name, text: r.text
 export const ARD_RELICS = ARD_FLOORS.map(f => f.relic!).filter(Boolean);
 for (const r of ARD_RELICS) STORY[`rel_${r.id}`] = { title: r.name, text: r.text };
 /* what each figure can do out here, and how they are called */
-const NAME: Record<string, string> = { arci: 'Arci', musgo: 'Musgo', brasa: 'Brasa', marea: 'Marea' };
-const SKILL: Record<string, string> = { arci: 'empuja rocas y tiende puentes de tablas', musgo: 'aparta enredaderas y corta la hierba alta', brasa: 'camina sobre las brasas y enciende el fuego', marea: 'camina por el agua baja y enfría la lava' };
-const COLOR: Record<string, string> = { arci: '#c98655', musgo: '#7e9c58', brasa: '#c8582a', marea: '#4a86c0' };
+const NAME: Record<string, string> = { arci: 'Arci', musgo: 'Musgo', brasa: 'Brasa', marea: 'Marea', bruma: 'Bruma' };
+const SKILL: Record<string, string> = { arci: 'empuja rocas y tiende puentes de tablas', musgo: 'aparta enredaderas y corta la hierba alta', brasa: 'camina sobre las brasas y enciende el fuego', marea: 'camina por el agua baja y enfría la lava', bruma: 'pasa entre las rejas y encuentra puentes que nadie ve' };
+const COLOR: Record<string, string> = { arci: '#c98655', musgo: '#7e9c58', brasa: '#c8582a', marea: '#4a86c0', bruma: '#a7b3ea' };
 
 /* ---------- saved state ---------- */
 function freshFloor(i: number, floors = FLOORS): CaveFloorSave {
@@ -126,6 +129,12 @@ export function selSave(): CaveSave {
   if (!c.relics) c.relics = [];
   return c;
 }
+/** The ship without lights (v0.27). */
+export function barcoSave(): CaveSave {
+  const c = S.barco || (S.barco = { hits: 0, max: -1, f: [], caracola: false, chests: 0, relics: [] });
+  BAR_FLOORS.forEach((_, i) => { if (!c.f[i]) c.f[i] = freshFloor(i, BAR_FLOORS); });
+  return c;
+}
 /** The Depths: the floors of this visit are generated as they are reached (and forgotten on the next visit). */
 const HON_FLOORS: FloorDef[] = [];
 export function hondoSave(): CaveSave {
@@ -136,16 +145,18 @@ function newVisit() { const h = hondoSave(); h.seed = 1 + Math.floor(Math.random
 function ensureFloor(n: number) {
   const h = hondoSave();
   if (!HON_FLOORS[n]) {
-    const f = genDepth(h.seed || 1, n, !!S.flags.campamento) as unknown as FloorDef; HON_FLOORS[n] = f;
+    const f = genDepth(h.seed || 1, n, !!S.flags.campamento, S.crew.includes('bruma')) as unknown as FloorDef; HON_FLOORS[n] = f;
     for (const [k, t] of Object.entries(f.loreAt || {})) { const [x, z] = k.split(',').map(Number); const o = t as { title: string; text: string }; STORY[`ho${n}_${x}_${z}`] = { title: o.title, text: o.text }; }
   }
   if (!h.f[n]) h.f[n] = freshFloor(n, HON_FLOORS);
 }
-const floorsOf = (z: ZoneId) => z === 'cueva' ? CAVE_FLOORS : z === 'faro' ? FARO_FLOORS : z === 'ardiente' ? ARD_FLOORS : z === 'selva' ? SEL_FLOORS : HON_FLOORS;
-const originOf = (z: ZoneId): [number, number] => z === 'cueva' ? [CAVE_X, CAVE_Z] : z === 'faro' ? [FARO_X, FARO_Z] : z === 'ardiente' ? [ARD_X, ARD_Z] : z === 'selva' ? [SEL_X, SEL_Z] : [HON_X, HON_Z];
-const ZS = () => zone === 'cueva' ? caveSave() : zone === 'faro' ? faroSave() : zone === 'ardiente' ? ardSave() : zone === 'selva' ? selSave() : hondoSave();
+const floorsOf = (z: ZoneId) => z === 'cueva' ? CAVE_FLOORS : z === 'faro' ? FARO_FLOORS : z === 'ardiente' ? ARD_FLOORS : z === 'selva' ? SEL_FLOORS : z === 'barco' ? BAR_FLOORS : HON_FLOORS;
+const originOf = (z: ZoneId): [number, number] => z === 'cueva' ? [CAVE_X, CAVE_Z] : z === 'faro' ? [FARO_X, FARO_Z] : z === 'ardiente' ? [ARD_X, ARD_Z] : z === 'selva' ? [SEL_X, SEL_Z] : z === 'barco' ? [BAR_X, BAR_Z] : [HON_X, HON_Z];
+const ZS = () => zone === 'cueva' ? caveSave() : zone === 'faro' ? faroSave() : zone === 'ardiente' ? ardSave() : zone === 'selva' ? selSave() : zone === 'barco' ? barcoSave() : hondoSave();
 let OX = CAVE_X, OZ = CAVE_Z;
 const theme = () => FLOORS[fi]?.theme || 'cueva';
+/** Dark places, lit only by their own lights (the ship sails in the fog of the night). */
+const dim = () => ['cueva', 'barco', 'mirador'].includes(theme());
 
 /* ---------- runtime ---------- */
 interface Member { c: Crew; x: number; z: number; fx: number; fz: number; px?: number; pz?: number }
@@ -227,7 +238,7 @@ function fade(then: () => void, immediate = false) {
 
 /* ---------- entering and leaving ---------- */
 let before: { target: THREE.Vector3; pos: THREE.Vector3; zoom: number } | null = null;
-const exitTo: Record<ZoneId, () => THREE.Vector3 | null> = { cueva: () => null, faro: () => null, ardiente: () => null, selva: () => null, hondo: () => exitTo.cueva() };
+const exitTo: Record<ZoneId, () => THREE.Vector3 | null> = { cueva: () => null, faro: () => null, ardiente: () => null, selva: () => null, barco: () => null, hondo: () => exitTo.cueva() };
 /** Where the camera goes back to on the island (the cave mouth and the pier set this). */
 export function setExitPoint(f: () => THREE.Vector3 | null, z: ZoneId = 'cueva') { exitTo[z] = f; }
 
@@ -236,7 +247,7 @@ export const exitCave = (immediate = false) => exitZone(immediate);
 export const zoneId = () => active ? zone : null;
 export function enterZone(z: ZoneId, immediate = false) {
   if (active) return;
-  ui(); caveSave(); faroSave(); ardSave(); selSave();
+  ui(); caveSave(); faroSave(); ardSave(); selSave(); barcoSave();
   fade(() => {
     zone = z; FLOORS = floorsOf(z); [OX, OZ] = originOf(z);
     if (z === 'hondo') { newVisit(); ensureFloor(0); }
@@ -249,7 +260,7 @@ export function enterZone(z: ZoneId, immediate = false) {
     if (z !== 'faro') for (let k = 0; k < POOL; k++) { const l = new THREE.PointLight('#ffb070', 0, 6, 1.6); scene.add(l); lights.push(l); }
     partyLight = new THREE.PointLight('#ffd8a0', 5, 7.5, 1.4); scene.add(partyLight);
     scene.add(embers);
-    const ids: CharId[] = ['arci', ...(['musgo', 'brasa', 'marea'] as CharId[]).filter(id => crew.some(c => c.id === id))];
+    const ids: CharId[] = ['arci', ...(['musgo', 'brasa', 'marea', 'bruma'] as CharId[]).filter(id => crew.some(c => c.id === id))];
     party = ids.map(id => { const c = makeFigure(id); c.lamp = 0.6; c.ring.visible = false; scene.add(c.root); return { c, x: 0, z: 0, fx: 0, fz: 0 }; });
     loadFloor(0, 'down'); refreshWho();
     if (party.length > 1 && !S.flags.cvWhoHint) { S.flags.cvWhoHint = true; setTimeout(() => say('Toca una cara (a la derecha) para elegir quién va adelante: cada figura sabe hacer algo distinto.'), 4200); }
@@ -257,6 +268,7 @@ export function enterZone(z: ZoneId, immediate = false) {
     if (z === 'faro' && !S.flags.faroVisitado) { S.flags.faroVisitado = true; emit('changed'); }
     if (z === 'ardiente' && !S.flags.ardVisitado) { S.flags.ardVisitado = true; emit('changed'); }
     if (z === 'selva' && !S.flags.selvaVisitada) { S.flags.selvaVisitada = true; emit('changed'); }
+    if (z === 'barco' && !S.flags.barcoVisitado) { S.flags.barcoVisitado = true; setTimeout(() => emit('story', 'barcoHola'), 1500); emit('changed'); }
     emit('caveMode', true); emit('caveChanged');
   }, immediate);
 }
@@ -306,7 +318,7 @@ function loadFloor(n: number, how: 'down' | 'up' | 'reset' | 'rope' | 'back', sp
   view = buildFloor(map, st.dirs, FLOORS[n].decor, zone === 'ardiente' ? n + 3 : zone === 'selva' ? n + 5 : n, FLOORS[n].theme || 'cueva', OX, OZ, zone === 'hondo' ? { deep: n, marks: FLOORS[n].marks } : {});
   scene.add(view.root);
   // underground floors use the cave's light; the outdoor ones the day's
-  if (theme() === 'cueva') { if (!inCaveLight()) setCaveMode(true); }
+  if (dim()) { if (!inCaveLight()) setCaveMode(true); }
   else if (inCaveLight()) { setCaveMode(false); refreshDay(); }
   geyserWas.clear(); rumbleT = 30 + Math.random() * 20;
   // boulders where they were left; the ones that fell became floor
@@ -340,6 +352,8 @@ function loadFloor(n: number, how: 'down' | 'up' | 'reset' | 'rope' | 'back', sp
   if (view.bigRock && S.flags.hondoAbierto) rockAside(view.bigRock);
   for (const [k, m] of view.marks) if (st.built[k] === 'mano' || S.flags.puertaAlfareros) markOn(m);
   if (view.alfDoor && S.flags.puertaAlfareros) doorLit(view.alfDoor);
+  if (view.alfDoor && S.flags.quintaMano) doorOpen(view.alfDoor, 1);
+  if (view.voice && S.flags.brumaVoz) view.voice.visible = false;
   const up = FLOORS[n].upgrade; if (up && S.flags[up.id] && view.gift) view.gift.visible = false;
   for (const k of st.broken) { view.rubble.get(k)?.removeFromParent(); view.cracked.get(k)?.removeFromParent(); }
   if (FLOORS[n].relic && ZS().relics!.includes(FLOORS[n].relic!.id) && view.relic) view.relic.visible = false;
@@ -352,7 +366,7 @@ function loadFloor(n: number, how: 'down' | 'up' | 'reset' | 'rope' | 'back', sp
   // party position
   let at: [number, number];
   if (spawn) { at = [spawn[0], spawn[1]]; facing = spawn[2]; }
-  else if (how === 'up') { const g = cellsOf(n, '>')[0]; at = [g[0], g[1] + 1]; facing = 'S'; }
+  else if (how === 'up') { const g = cellsOf(n, '>')[0] || cellsOf(n, '{')[0]; at = [g[0], g[1] + 1]; facing = 'S'; }
   else if (how === 'rope' && cellsOf(n, 'u')[0]) { at = freeBeside(n, cellsOf(n, 'u')[0]); facing = 'N'; }
   else { at = cellsOf(n, 'S')[0]; facing = 'N'; }
   for (const m of party) { m.x = m.fx = at[0]; m.z = m.fz = at[1]; m.c.root.position.copy(world(at[0], at[1])); m.c.dir = Math.atan2(DV[facing][0], DV[facing][1]); m.c.root.rotation.y = m.c.dir; setFigureAnim(m.c, 'idle'); }
@@ -360,6 +374,7 @@ function loadFloor(n: number, how: 'down' | 'up' | 'reset' | 'rope' | 'back', sp
   if (n > ZS().max) { ZS().max = n; emit('changed'); }
   setupLights();
   if (theme() === 'cueva') { lifeStart(map, n, (x, z) => !solid(x, z), OX, OZ); setCaveAmbience(true, (zone === 'cueva' && n === 2) || zone === 'ardiente'); }
+  else if (dim()) setCaveAmbience(false);
   else { setCaveAmbience(false); zoneLifeStart(map, theme() as 'isla' | 'torre' | 'volcan' | 'selva', OX, OZ, (x, z) => !blockedFor('arci', x, z), view.springs, view.crater); }
   // Marea waits by the lighthouse until it shines again
   const npc = FLOORS[n].npc;
@@ -391,6 +406,7 @@ function loadFloor(n: number, how: 'down' | 'up' | 'reset' | 'rope' | 'back', sp
     if (c === 'a') glowSpots.push(() => F().mined.includes(k2) ? null : { x: w2.x, z: w2.z, r: 0.8 });
     if (c === 'u') glowSpots.push(() => ({ x: w2.x, z: w2.z, r: 2.2 }));
     if (c === 'k') glowSpots.push(() => ({ x: w2.x, z: w2.z, r: F().built?.[k2] === 'mano' || S.flags.puertaAlfareros ? 1.8 : 0.9 }));
+    if (c === 'r' || c === 'i') glowSpots.push(() => ({ x: w2.x, z: w2.z, r: 1 }));
     if (c === '{') glowSpots.push(() => ({ x: w2.x, z: w2.z + 0.6, r: S.flags.puertaAlfareros ? 4 : 2 }));
     if (c === 'J') glowSpots.push(() => ({ x: w2.x + 0.3, z: w2.z, r: S.flags.hondoAbierto ? 1.8 : 1.3 }));
     if (c === 'K' && zone === 'hondo') glowSpots.push(() => F().opened.includes(k2) ? null : { x: w2.x, z: w2.z, r: 0.9 });
@@ -431,8 +447,11 @@ function toDepths() {
 }
 /* the golem's rock rolled aside, the lit hands of the sealed door */
 function rockAside(r: THREE.Group) { r.position.set(-0.78, -0.05, -0.55); r.rotation.set(0, 0.5, 0.25); r.scale.setScalar(0.92); }
-function markOn(m: { glow: THREE.Mesh; who: string }) { const mat = m.glow.material as THREE.MeshBasicMaterial; mat.color.set(({ arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0' } as Record<string, string>)[m.who] || '#ffffff').multiplyScalar(2.2); }
+function markOn(m: { glow: THREE.Mesh; who: string }) { const mat = m.glow.material as THREE.MeshBasicMaterial; mat.color.set(({ arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0', bruma: '#e4ecff' } as Record<string, string>)[m.who] || '#ffffff').multiplyScalar(2.2); }
 function doorLit(d: NonNullable<FloorView['alfDoor']>) { const cols = ['#e0a070', '#8ad96b', '#ff8a40', '#6ab8f0']; d.hands.forEach((h, i) => (h.material as THREE.MeshBasicMaterial).color.set(cols[i]).multiplyScalar(2.2)); (d.fifth.material as THREE.MeshBasicMaterial).color.setRGB(1.6, 1.5, 1.2); (d.seam.material as THREE.MeshBasicMaterial).color.setRGB(1.2, 1.1, 0.8); }
+/** The two leaves of the sealed door swing inwards (k: 0 shut, 1 open). */
+function doorOpen(d: NonNullable<FloorView['alfDoor']>, k: number) { d.leaves[0].rotation.y = 1.45 * k; d.leaves[1].rotation.y = -1.45 * k; d.beyond.visible = k > 0; d.fifth.visible = d.seam.visible = k < 0.05; (d.beyond.material as THREE.MeshBasicMaterial).color.setRGB(1.5 * k, 1.12 * k, 0.6 * k); }
+let leafK = -1, gazeT = 0, looking = false;
 const OFF = new THREE.Vector3(0, CAM_Y, CAM_Z);   // from the south, like the handheld games, but low enough to see the faces
 function caveZoom() { const a = innerWidth / innerHeight; return Math.max(0.8, Math.min(2.6, 2 * FR * a / (a < 1 ? 9.5 : 14))); }
 addEventListener('resize', () => { if (active) { camera.zoom = caveZoom(); camera.updateProjectionMatrix(); } });
@@ -472,6 +491,8 @@ function setupLights() {
   for (const [x, z] of cellsOf(fi, '{')) slots.unshift({ pos: world(x, z + 1.5, 2.4), color: '#c8d8ff', base: 6, dist: 9, flick: 0.1, on: () => S.flags.puertaAlfareros ? 1.6 : 0.8 });
   for (const [x, z] of cellsOf(fi, 'u')) slots.push({ pos: world(x, z, 1.6), color: '#fff0c8', base: 4, dist: 5, flick: 0.1, on: () => 1 });
   for (const [x, z] of cellsOf(fi, '>')) if (zone === 'hondo') slots.push({ pos: world(x, z + 0.4, 1.4), color: '#a8c0ff', base: 3, dist: 4.5, flick: 0.2, on: () => 1 });
+  for (const [x, z] of cellsOf(fi, '&')) slots.push({ pos: world(x, z + 0.3, 1.3), color: '#cfe0ff', base: 7, dist: 6, flick: 0.2, on: () => S.flags.brumaVoz ? 0.3 : 1 });
+  if (theme() === 'mirador') for (const [x, z] of [[2, -1], [6, -3], [10, -1]]) slots.unshift({ pos: world(x, z, 1.6), color: '#ffc880', base: 9, dist: 11, flick: 0.1, on: () => 1 });
   if (zone === 'hondo') slots.sort((a, b) => (a.color === '#70d8ff' ? 1 : 0) - (b.color === '#70d8ff' ? 1 : 0));   // the stairs and the rope before the crystals
   slots = slots.slice(0, POOL);
   lights.forEach((l, k) => { const s = slots[k]; if (!s) { l.intensity = 0; return; } l.position.copy(s.pos); l.color.set(s.color); l.distance = s.dist; });
@@ -511,6 +532,8 @@ function solid(x: number, z: number) {
   if (S.flags.raizCalma && FLOORS[fi].guardianRest === k) return true;
   switch (c) {
     case '.': case ',': case 'S': case '>': case 'P': case 'B': case ':': case 'd': return false;   // under a boulder there is floor
+    case 'r': return false;                                     // bars: see blockedFor
+    case 'i': return !(st.built && st.built[k]);                 // a bridge nobody sees
     case 'w': return false;                                     // water: see blockedFor
     case 'n': return !S.flags.mareaUnida;
     case 'T': return true;
@@ -541,6 +564,7 @@ function blockedFor(id: string, x: number, z: number) {
   const c = ch(x, z);
   if (c === 'w') return id !== 'marea' && !F().fill.includes(K(x, z));   // only Marea walks in the water
   if (c === 'f') return id !== 'marea' && F().built?.[K(x, z)] !== 'flor';   // a flower pad in bloom carries anyone
+  if (c === 'r') return id !== 'bruma';                                  // only Bruma slips between the bars
   return c === 'b' && id !== 'brasa';
 }
 /** Which figure is needed for what is in this cell (null: anyone). */
@@ -551,6 +575,8 @@ function needs(x: number, z: number): string | null {
   if (c === 'h' && solid(x, z)) return 'musgo';
   if (c === '=' && solid(x, z)) return S.flags.semilla && leader().c.id === 'musgo' ? 'musgo' : 'arci';
   if (c === 'b') return 'brasa';
+  if (c === 'r' || (c === 'i' && solid(x, z))) return 'bruma';
+  if (c === '{' && S.flags.puertaAlfareros && !S.flags.quintaMano && has('bruma')) return 'bruma';
   if (c === 'w' && !F().fill.includes(k)) return 'marea';
   if (c === 'l' && !cooled(k)) return 'marea';
   if (c === 'E' && !st.lit.includes(k)) { const d = FLOORS[fi].chimneys?.[k]; return d?.plug && !st.fill.includes(d.plug) ? null : 'brasa'; }
@@ -583,6 +609,8 @@ function tryStep(d: Dir): boolean {
     if (c === 'f') hint('Un capullo gigante en el río. Marea lo puede regar y Musgo hacerlo florecer: así se cruza.');
     if (c === 'x') hint(has('brasa') ? 'Una planta carnívora: muerde todo lo que se acerca. Brasa la puede asustar con una chispa (toca su cara).' : 'Una planta carnívora. Muerde.');
     if (c === 'b') hint(has('brasa') ? (theme() === 'isla' ? 'Vapor hirviendo: solo Brasa camina entre las fumarolas (toca su cara).' : 'El suelo quema: solo Brasa camina sobre las brasas (toca su cara arriba).') : 'El suelo quema.');
+    if (c === 'r') hint(has('bruma') ? 'Una reja vieja: Bruma pasa entre los barrotes (toca su cara).' : 'Una reja vieja. Quizás alguien hecho de niebla podría pasar.');
+    if (c === 'i') hint(has('bruma') ? 'Una grieta con un brillo raro. Bruma ve algo ahí (toca su cara).' : 'Una grieta con un brillo raro, como si faltara algo.');
     if (c === 'w') hint(has('marea') ? 'Agua: solo Marea camina por ahí (toca su cara).' : 'Agua. Nadie del equipo sabe moverse en el agua… todavía.');
     return false;
   }
@@ -650,7 +678,7 @@ function refreshWho() {
 
 function push(bi: number, dx: number, dz: number) {
   const st = F(), [bx, bz] = st.b[bi]!, tx = bx + dx, tz = bz + dz, c = ch(tx, tz), k = K(tx, tz);
-  if (boulderAt(tx, tz) >= 0 || c === 'S' || c === '>' || c === 'f' || c === 'x') return false;
+  if (boulderAt(tx, tz) >= 0 || c === 'S' || c === '>' || c === 'f' || c === 'x' || c === 'r') return false;
   const hole = (c === 'O' || c === '~' || c === 'w' || c === 'j' || (c === 'l' && !cooled(k))) && !st.fill.includes(k);
   if (!hole && solid(tx, tz)) return false;
   if (party.slice(1).some(m => m.x === tx && m.z === tz)) return false;
@@ -722,6 +750,11 @@ function actionLabel(): string {
   if (boulderAt(x, z) >= 0) return 'Empujar';
   switch (c) {
     case 'V': return st.broken.includes(k) ? '' : 'Apartar';
+    case 'i': return solid(x, z) ? 'Revelar' : '';
+    case '{': return S.flags.quintaMano ? 'Cruzar' : S.flags.puertaAlfareros && lid === 'bruma' ? 'Poner la mano' : 'Mirar';
+    case '&': return S.flags.brumaVoz ? 'Mirar' : 'Escuchar';
+    case '$': return 'Asomarse';
+    case '!': case 'c': return 'Mirar';
     case 'h': return solid(x, z) ? 'Cortar' : '';
     case '=': return solid(x, z) ? (lid === 'musgo' ? 'Raíces' : 'Puente · 3 tablas') : '';
     case 'o': return st.mined.includes(k) ? 'Mirar' : 'Picar';
@@ -804,6 +837,41 @@ export function caveAct() {
       });
       return;
     }
+    case 'i': {
+      if (!solid(x, z)) return;
+      work(1.2, '', () => {
+        (st.built ||= {})[k] = 'niebla'; const cz = view!.chasms.get(k); if (cz) cz.plank.visible = true;
+        sfx('heal'); puff(w.x, 0.3, w.z, '#eef3ff', 22, 1.6, 1.4, 0);
+        say(S.flags.puenteNiebla ? 'Bruma sopla y el puente aparece.' : 'Bruma sopla sobre la grieta y aparece un puente que siempre estuvo ahí. Ahora todos lo ven.');
+        S.flags.puenteNiebla = true; emit('changed'); emit('caveChanged');
+      });
+      return;
+    }
+    case 'r': { tryStep(facing); return; }
+    case '&': {
+      if (S.flags.brumaVoz) { say('La lámpara está vacía. Bruma ya viaja con ustedes.'); return; }
+      work(0.8, '', () => {
+        S.flags.brumaVoz = true; sfx('shell', 0.4); sfx('heal'); puff(w.x, 1, w.z, '#eef3ff', 26, 1.6, 1.8, 0);
+        if (view!.voice) view!.voice.visible = false;
+        setTimeout(() => emit('story', 'brumaHola'), 700); emit('changed'); emit('caveChanged');
+      });
+      return;
+    }
+    case '$': {
+      gazeT = 7;
+      if (!S.flags.ciudadVista) {
+        if (looking) return; looking = true; sfx('bell'); path = []; held = null;
+        // first the view, then the story, and only when it is closed the chapter ends
+        setTimeout(() => {
+          emit('story', 'ciudad');
+          const wait = setInterval(() => { if (!document.getElementById('sheet')!.hidden) return; clearInterval(wait); looking = false; S.flags.ciudadVista = true; emit('changed'); emit('caveChanged'); }, 250);
+        }, 3200);
+        return;
+      }
+      sfx('bell', 0.6); say('La ciudad sigue encendida. La campana suena una vez, despacio.'); return;
+    }
+    case '!': say('El mástil. Las velas están rotas, pero algo las sigue inflando.'); return;
+    case 'c': say('Cajas amarradas. Adentro hay arcilla seca, hecha polvo hace mucho.'); return;
     case 'o': {
       if (st.mined.includes(k)) { say('La obsidiana volverá a asomar con el tiempo.'); return; }
       if (!S.tools.pico) { say('Hace falta el pico de metal'); return; }
@@ -831,11 +899,13 @@ export function caveAct() {
       return;
     }
     case 't': {
-      if (st.lit.includes(k)) { say('El brasero arde y calienta la piedra.'); return; }
+      const lamp = zone === 'barco';
+      if (st.lit.includes(k)) { say(lamp ? 'El farol ilumina un pedazo de cubierta.' : 'El brasero arde y calienta la piedra.'); return; }
       work(0.7, '', () => {
         st.lit.push(k); sfx('fire'); puff(w.x, 0.8, w.z, '#ffb040', 10, 1.8, 0.8, 0);
         const br = cellsOf(fi, 't'), n = br.filter(p => st.lit.includes(K(...p))).length;
-        say(party.some(m => m.c.id === 'brasa') ? `Brasa sopla una chispa: el brasero se enciende (${n}/${br.length})` : `${lead()} enciende el brasero con la linterna (${n}/${br.length})`);
+        if (lamp) say(`Brasa sopla una chispa y el farol se enciende (${n}/${br.length})`);
+        else say(party.some(m => m.c.id === 'brasa') ? `Brasa sopla una chispa: el brasero se enciende (${n}/${br.length})` : `${lead()} enciende el brasero con la linterna (${n}/${br.length})`);
         checkDoor(); emit('changed'); emit('caveChanged');
       });
       return;
@@ -1047,6 +1117,7 @@ export function caveAct() {
       return;
     }
     case 'u': {
+      if (fi === 0 && S.flags.puertaAlfareros) { say('La cuerda ahora llega más abajo, hasta la puerta de los Alfareros.'); sfx('step'); switchTo('hondo', DOOR, 'rope'); return; }
       if (fi === 0) { if (!S.flags.campamento) { say('Una cuerda que sube por un hueco del techo. ¿Quién la habrá dejado?'); return; } say('Bajan por la cuerda, una figura tras otra, hasta el campamento.'); sfx('step'); switchTo('hondo', CAMP, 'rope'); return; }
       say('Suben por la cuerda hasta el primer piso.'); sfx('step'); switchTo('hondo', 0, 'rope'); return;
     }
@@ -1059,7 +1130,7 @@ export function caveAct() {
       if (st.built?.[k] === 'mano' || S.flags.puertaAlfareros) { say(`La mano de ${kind[who]} brilla tibia.`); return; }
       work(0.9, '', () => {
         (st.built ||= {})[k] = 'mano'; const m = view!.marks.get(k); if (m) markOn(m);
-        sfx('heal'); puff(w.x, 0.8, w.z, ({ arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0' } as Record<string, string>)[who], 16, 1.6, 1, 0);
+        sfx('heal'); puff(w.x, 0.8, w.z, ({ arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0', bruma: '#e4ecff' } as Record<string, string>)[who], 16, 1.6, 1, 0);
         const all = Object.keys(FLOORS[fi].marks || {}), n = all.filter(q => st.built?.[q] === 'mano').length;
         if (n < all.length) { say(`${NAME[who]} pone la mano en la marca de ${kind[who]}. La piedra se entibia y se ilumina (${n}/${all.length}).`); emit('caveChanged'); return; }
         S.flags.puertaAlfareros = true; shakeT = 1; sfx('rumble'); sfx('solve');
@@ -1070,7 +1141,17 @@ export function caveAct() {
       });
       return;
     }
-    case '{': say(S.flags.puertaAlfareros ? 'La puerta sigue cerrada. En el centro brilla una quinta marca vacía. Del otro lado se oye el mar.' : 'Una puerta enorme de piedra oscura. Cuatro Alfareros tallados con las manos abiertas, y delante, cuatro pedestales.'); return;
+    case '{':
+      if (S.flags.quintaMano) { if (leafK >= 0) return; path = []; held = null; goFloor(VIEW, 'down'); return; }
+      if (S.flags.puertaAlfareros && leader().c.id === 'bruma') {
+        work(1.2, '', () => {
+          S.flags.quintaMano = true; shakeT = 1.2; sfx('rumble'); sfx('solve'); leafK = 0;
+          puff(w.x, 1, w.z + 0.6, '#eef3ff', 30, 2.4, 1.6, 0); for (const m2 of party) m2.c.cheer = 2.6;
+          setTimeout(() => emit('story', 'quintaMano'), 2600); emit('changed'); emit('caveChanged');
+        });
+        return;
+      }
+      say(S.flags.puertaAlfareros ? 'La puerta sigue cerrada. En el centro brilla una quinta marca vacía. Del otro lado se oye el mar.' : 'Una puerta enorme de piedra oscura. Cuatro Alfareros tallados con las manos abiertas, y delante, cuatro pedestales.'); return;
     case 'q': say(geyserOn(x, z) ? '¡Fiuuu! El géiser sopla un chorro de vapor hirviendo.' : 'Un géiser dormido… por un momento. Sopla cada pocos segundos.'); return;
     case 'j': say('Un géiser que nunca para. Una roca grande lo podría tapar.'); return;
     case 'l': {
@@ -1154,6 +1235,7 @@ function checkDoor() {
     : (f.statues || []).every(s => st.dirs[K(s.x, s.z)] === s.want);
   if (!ok) return;
   st.door = true; doorAt = 0.9;
+  if (zone === 'barco') { S.flags.barcoFaroles = true; emit('changed'); setTimeout(() => { sfx('solve'); say('Los tres faroles arden. La puerta del camarote se abre sola.'); }, 500); return; }
   if (f.door === 'chimeneas') { setTimeout(() => { sfx('rumble'); shakeT = 0.9; }, 400); setTimeout(() => emit('story', 'chimeneas'), 1800); return; }
   setTimeout(() => { sfx('solve'); say(fi === 0 ? 'Las runas se encienden y la puerta de piedra se hunde en el suelo' : 'Las cuatro guardianas miran el altar. El orbe se enciende y la puerta se abre'); }, 500);
 }
@@ -1260,7 +1342,7 @@ export function tapCell(x: number, z: number) {
   const L = leader(); if (L.x === x && L.z === z) return;
   held = null; pendingAct = null;
   const adj = Math.abs(L.x - x) + Math.abs(L.z - z) === 1;
-  const interest = boulderAt(x, z) >= 0 || 'tsRCMKLQDGAg*XYVh=oUpnTFlEjNZmWxHaukJ{'.includes(ch(x, z)) && solid(x, z) || ch(x, z) === 'f' && F().built?.[K(x, z)] !== 'flor';
+  const interest = boulderAt(x, z) >= 0 || 'tsRCMKLQDGAg*XYVh=oUpnTFlEjNZmWxHaukJ{i&$!c'.includes(ch(x, z)) && solid(x, z) || ch(x, z) === 'f' && F().built?.[K(x, z)] !== 'flor';
   if (adj && interest && !moving) {
     const d = (Object.keys(DV) as Dir[]).find(q => L.x + DV[q][0] === x && L.z + DV[q][1] === z)!;
     facing = d; L.c.dir = Math.atan2(DV[d][0], DV[d][1]); caveAct(); return;
@@ -1469,7 +1551,7 @@ export function tickCave(dt: number, T: number) {
   embers.count = emberList.length; embers.instanceMatrix.needsUpdate = true;
   // lights
   lights.forEach((l, k) => { const s = slots[k]; if (!s) return; const f = 1 + (Math.sin(clock * 13 + k * 2) * 0.12 + Math.sin(clock * 5.1 + k) * 0.1) * s.flick; l.intensity = s.base * s.on() * f; });
-  if (partyLight) { const p = L.c.root.position; partyLight.position.set(p.x, 1.7, p.z + 0.4); partyLight.intensity = (theme() === 'cueva' ? 5.5 : 4 * nightK) * (1 + Math.sin(clock * 9) * 0.04); }
+  if (partyLight) { const p = L.c.root.position; partyLight.position.set(p.x, 1.7, p.z + 0.4); partyLight.intensity = (dim() ? 5.5 : 4 * nightK) * (1 + Math.sin(clock * 9) * 0.04); }
   if (npcFig) {
     animFigure(npcFig, dt, T);
     const d = L.c.root.position.clone().sub(npcFig.root.position); if (d.length() < 3.5) npcFig.dir = Math.atan2(d.x, d.z);
@@ -1479,11 +1561,17 @@ export function tickCave(dt: number, T: number) {
   const ls: Light[] = []; for (const f of glowSpots) { const l = f(); if (l) ls.push(l); }
   if (zone === 'hondo') remember(L.x, L.z);
   if (theme() === 'cueva') tickLife(dt, T, L.c.root.position, ls, (L.c.id === 'brasa' && S.flags.corazon ? 7.6 : 5.6) + (zone === 'hondo' ? 1.2 : 0), zone === 'hondo' ? memory : undefined);
-  else tickZoneLife(dt, T, L.c.root.position);
+  else if (!dim()) tickZoneLife(dt, T, L.c.root.position);
+  if (leafK >= 0 && view.alfDoor) { leafK = Math.min(1, leafK + dt / 2.4); doorOpen(view.alfDoor, leafK * leafK * (3 - 2 * leafK)); if (leafK >= 1) { leafK = -1; emit('caveChanged'); } }
+  if (view.voice?.visible) { view.voice.position.y = 1.02 + Math.sin(clock * 1.7) * 0.05; view.voice.rotation.y += dt * 0.7; if (Math.random() < dt * 5) { const p = view.voice.getWorldPosition(new THREE.Vector3()); puff(p.x, p.y, p.z, '#eef3ff', 1, 0.5, 0.8, 0); } }
+  view.fog.forEach((f, k) => { f.position.x += dt * (0.16 + (k % 3) * 0.07); if (f.position.x > map[0].length + 9) f.position.x = -9; (f.material as THREE.MeshBasicMaterial).opacity = 0.16 + 0.06 * Math.sin(clock * 0.5 + k * 1.9); });
+  if (view.bell) view.bell.rotation.z = Math.sin(clock * 1.1) * 0.12;
   // camera follows the leader
   const bf = battleFocus();
   const tgt = bf ? bf.clone().setY(0.4).add(new THREE.Vector3(0, 0, -0.3)) : L.c.root.position.clone().setY(0.4).add(new THREE.Vector3(0, 0, 0.9));   // the controls cover the bottom of the screen: keep the party a little above the middle
-  const zWant = caveZoom() * (bf ? 1.6 : 1);
+  // at the lookout the eyes go to the city; leaning over the rail, to the bell tower
+  if (theme() === 'mirador' && !bf) { gazeT = Math.max(0, gazeT - dt); tgt.z -= gazeT > 0 ? 6.5 : 2.2; tgt.y -= gazeT > 0 ? 1.5 : 0; }
+  const zWant = caveZoom() * (bf ? 1.6 : gazeT > 0 && theme() === 'mirador' ? 0.62 : 1);
   if (Math.abs(camera.zoom - zWant) > 0.002) { camera.zoom += (zWant - camera.zoom) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   controls.target.lerp(tgt, 1 - Math.exp(-dt * 7));
   camera.position.copy(controls.target).add(OFF);
@@ -1493,10 +1581,27 @@ export function tickCave(dt: number, T: number) {
   if (lab !== lastLabel) { lastLabel = lab; $('cvAL').textContent = lab || '—'; $('cvA').classList.toggle('dim', !lab); }
 }
 
+/** Chapter 14: on the ship, in the cave for the figurine, and down to the door. */
+function brumaHint(goal: string): THREE.Vector3 | null | undefined {
+  const over = (p: [number, number] | undefined, y = 1.4) => p ? world(p[0], p[1], y) : null, st = F();
+  if (zone === 'barco') {
+    if (goal === 'bruFaroles') return over(cellsOf(0, 't').filter(p => !st.lit.includes(K(...p))).sort((a, b) => b[1] - a[1])[0], 1.7);
+    if (goal === 'bruVoz') return over(st.door ? cellsOf(0, '&')[0] : cellsOf(0, 'D')[0], 1.9);
+    return over(cellsOf(0, 'S')[0], 0.9);
+  }
+  if (goal === 'bruFigurita' && zone === 'cueva') return fi > 0 ? over(cellsOf(fi, 'S')[0], 0.9) : st.broken.includes(K(...(cellsOf(0, 'X')[0] || [0, 0]))) ? over(cellsOf(0, 'Y')[0]) : over(cellsOf(0, 'X')[0]);
+  if (goal === 'bruMano' || goal === 'bruCiudad') {
+    if (zone === 'cueva') return fi < 2 ? F().door ? over(cellsOf(fi, '>')[0], 0.9) : null : over(cellsOf(2, 'J')[0], 1.6);
+    if (zone === 'hondo') return fi === VIEW ? over(cellsOf(fi, '$')[0], 1.6) : fi === DOOR ? over(cellsOf(fi, '{')[0], 3.4) : fi === 0 && cellsOf(0, 'u').length ? over(cellsOf(0, 'u')[0], 2.2) : over(cellsOf(fi, '>')[0], 0.9);
+  }
+  return undefined;
+}
+const over0 = (p?: [number, number]) => p ? world(p[0], p[1], 0.9) : null;
 const HO_GOALS = new Set(['hoGolem', 'hoBajar', 'hoPiso3', 'hoArcilla', 'hoCampamento', 'hoPuerta']);
 /** Something to point at, for the bouncing arrow (only the way forward, never the puzzles). */
 export function caveHint(goal: string): THREE.Vector3 | null {
   if (!active || !view) return null;
+  if (goal.startsWith('bru')) { const p = brumaHint(goal); return p === undefined ? over0(cellsOf(fi, 'S')[0]) : p; }
   const st = F();
   const over = (p: [number, number] | undefined, y = 1.4) => p ? world(p[0], p[1], y) : null;
   if (goal === 'cvBraseros' && fi === 0) {
