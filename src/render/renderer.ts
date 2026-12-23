@@ -67,6 +67,7 @@ export function placeSun() {
   const a = sunAz * Math.PI / 180, e = sunEl * Math.PI / 180, c = controls.target, R = 30;
   sun.position.set(c.x + Math.cos(a) * Math.cos(e) * R, c.y + Math.sin(e) * R, c.z + Math.sin(a) * Math.cos(e) * R);
   sun.target.position.copy(c);
+  worldU.wSunDir.value.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
   rim.position.set(c.x - Math.cos(a) * 20, 12, c.z - Math.sin(a) * 20);
   rim.target.position.copy(c);
   const half = Math.min(16, (FR * Math.max(1, camera.right / FR)) / camera.zoom + 3);
@@ -132,25 +133,36 @@ function saveGfx() { try { localStorage.setItem(GFX_KEY, JSON.stringify(gfx)); }
 /* ---------- post-processing: one render, AO, and one merged effect pass ---------- */
 let composer: EffectComposer;
 let tilt: TiltShiftEffect | null = null;
-export const bloom = new BloomEffect({ intensity: 0.6, luminanceThreshold: 0.92, luminanceSmoothing: 0.1, mipmapBlur: true, radius: 0.6, levels: 6 });
+export const bloom = new BloomEffect({ intensity: 0.7, luminanceThreshold: 0.86, luminanceSmoothing: 0.16, mipmapBlur: true, radius: 0.6, levels: 6 });
 let focusY = 0, clearK = 0;
 
 function tiltParams(t: number) { const focusArea = 0.6 - 0.36 * t; return { focusArea, feather: focusArea * 0.6 }; } // the soft edge must stay narrower than the sharp band
 
 /* Colour grading, merged into the same pass as the other effects: greens lose their neon edge,
    shadows lean to blue and lights to cream, so grass, wood and clay sit in one palette. */
+const rayU = { uRay: new THREE.Uniform(0), uAsp: new THREE.Uniform(1), uRayCol: new THREE.Uniform(new THREE.Color()), uPan: new THREE.Uniform(new THREE.Vector2()), uRayT: new THREE.Uniform(0) };
+let rayDay = 0;
 class GradeEffect extends Effect {
   constructor() {
     super('GradeEffect', `
+uniform float uRay, uAsp; uniform vec3 uRayCol; uniform vec2 uPan; uniform float uRayT;
 void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
   vec3 c = inputColor.rgb;
   float g = max(0.0, c.g - max(c.r, c.b));
-  c.g -= g * 0.13; c.r += g * 0.11; c.b += g * 0.03;
+  c.g -= g * 0.20; c.r += g * 0.13; c.b += g * 0.05;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  c = mix(vec3(l), c, 0.97);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                      // a little more depth between light and shade
+  c = mix(vec3(l), c, 0.93);
   c *= mix(vec3(0.92, 0.98, 1.12), vec3(1.05, 1.0, 0.94), smoothstep(0.0, 0.45, l));
+  // shafts of light: soft diagonal bands, fixed to the world, stronger towards the corner the sun is in
+  if (uRay > 0.001) {
+    vec2 q = vec2((uv.x + uPan.x) * uAsp, uv.y + uPan.y); float x = q.x * 0.86 + q.y * 0.5;
+    float b = 0.5 + 0.25 * sin(x * 13.0 + uRayT * 0.08) + 0.25 * sin(x * 31.0 - uRayT * 0.11 + 2.0 * sin(x * 5.3)); b = smoothstep(0.45, 1.0, b);
+    float fall = smoothstep(-0.1, 1.25, uv.y * 0.8 + (1.0 - uv.x) * 0.45);
+    c += uRayCol * b * fall * uRay * (1.0 - c * 0.7);
+  }
   outputColor = vec4(max(c, 0.0), inputColor.a);
-}`);
+}`, { uniforms: new Map<string, THREE.Uniform>(Object.entries(rayU)) });
   }
 }
 
@@ -174,7 +186,7 @@ function buildComposer() {
   if (gfx.bloom) effects.push(bloom);
   tilt = null;
   if (gfx.tilt > 0.01) {
-    tilt = new TiltShiftEffect({ ...tiltParams(gfx.tilt), offset: focusY, kernelSize: high ? KernelSize.MEDIUM : KernelSize.SMALL, resolutionScale: 0.5 });
+    tilt = new TiltShiftEffect({ ...tiltParams(gfx.tilt), offset: focusY, kernelSize: high ? KernelSize.SMALL : KernelSize.VERY_SMALL, resolutionScale: 0.5 });
     effects.push(tilt);
   }
   if (gfx.vignette) effects.push(new VignetteEffect({ offset: 0.32, darkness: 0.42 }));
@@ -236,14 +248,21 @@ export function resize() {
   composer.setSize(w, h);
 }
 
-export function render(dt: number) { composer.render(dt); }
+const _pan = new THREE.Vector3(), _size = new THREE.Vector2();
+export function render(dt: number) {
+  // the shafts and the glints follow the place, not the screen
+  _pan.copy(controls.target).project(camera); const o = _pan.x, p = _pan.y; _pan.set(0, 0, 0).project(camera);
+  rayU.uPan.value.set((o - _pan.x) * 0.5, (p - _pan.y) * 0.5); rayU.uAsp.value = innerWidth / innerHeight; rayU.uRayT.value += dt; rayU.uRay.value = caveMode ? 0 : rayDay;
+  renderer.getDrawingBufferSize(_size); worldU.wView.value.copy(_size);
+  composer.render(dt);
+}
 
 /* ---------- time of day ---------- */
 const TIMES = {
-  manana: { sky: ['#7fb8e8', '#cfe6f2', '#ffe2c0'], fog: '#e8e6dc', hemi: ['#e6eaff', '#76784e', 1.15], sun: ['#ffdcae', 4.3], el: 38, rim: ['#9fc4ff', 0.45], env: 0.2, glow: 1, cloud: 0.5 },
-  mediodia: { sky: ['#5aa6e6', '#9fd0f0', '#d8eef8'], fog: '#cfe8f5', hemi: ['#d8efff', '#5b7a3c', 0.85], sun: ['#fff0d8', 3.6], el: 54, rim: ['#bcd6ff', 0.3], env: 0.3, glow: 0.8, cloud: 0.55 },
-  atardecer: { sky: ['#34407e', '#c0688a', '#ffac68'], fog: '#d89078', hemi: ['#e0b4d0', '#6a5060', 1.25], sun: ['#ff9e58', 4.4], el: 22, rim: ['#8a90ff', 0.8], env: 0.15, glow: 1.4, cloud: 0.35 },
-  noche: { sky: ['#070b1e', '#141e40', '#243458'], fog: '#1a2444', hemi: ['#8398e8', '#2a3452', 1.1], sun: ['#a8c0ff', 1.9], el: 46, rim: ['#5a6aff', 0.3], env: 0.08, glow: 2.6, cloud: 0.3 },
+  manana: { sky: ['#7fb8e8', '#cfe6f2', '#ffe2c0'], fog: '#e8e6dc', hemi: ['#d4e0ff', '#70704a', 0.92], sun: ['#ffd49c', 5.0], el: 38, rim: ['#9fc4ff', 0.45], env: 0.2, glow: 1, cloud: 0.5, ray: 0.2 },
+  mediodia: { sky: ['#5aa6e6', '#9fd0f0', '#d8eef8'], fog: '#cfe8f5', hemi: ['#cfe6ff', '#5b7440', 0.68], sun: ['#ffecc8', 4.3], el: 54, rim: ['#bcd6ff', 0.3], env: 0.3, glow: 0.8, cloud: 0.55, ray: 0.07 },
+  atardecer: { sky: ['#34407e', '#c0688a', '#ffac68'], fog: '#d89078', hemi: ['#c8a8dc', '#5c4a60', 1.0], sun: ['#ff9850', 5.2], el: 22, rim: ['#8a90ff', 0.8], env: 0.15, glow: 1.4, cloud: 0.35, ray: 0.26 },
+  noche: { sky: ['#070b1e', '#141e40', '#243458'], fog: '#1a2444', hemi: ['#8398e8', '#2a3452', 1.1], sun: ['#a8c0ff', 1.9], el: 46, rim: ['#5a6aff', 0.3], env: 0.08, glow: 2.6, cloud: 0.3, ray: 0.05 },
 } as const;
 export type TimeKey = keyof typeof TIMES;
 export let glowMul = 1;
@@ -281,7 +300,10 @@ export function applyBlend(ka: TimeKey, kb: TimeKey, k: number, azimuth = 35) {
   const { rain, fog, wind } = sky_, grey = Math.max(rain * 0.75, fog * 0.6), f = scene.fog as THREE.Fog, night = sun.color.b > sun.color.r;
   sun.intensity *= 1 - 0.52 * rain - 0.5 * fog; hemi.intensity *= 1 - 0.06 * rain + 0.3 * fog;
   if (grey > 0) { hemi.color.lerp(_ca.set(night ? '#7a8cc8' : '#c4d2e0'), grey * 0.6); f.color.lerp(_ca.set(night ? '#4a5c80' : '#dfe6ea'), Math.min(1, grey * 1.1)); }
-  f.near = 50 - 29 * fog - 14 * rain; f.far = 110 - 52 * fog - 22 * rain;
+  f.near = 40 - 19 * fog - 6 * rain; f.far = 112 - 54 * fog - 24 * rain;
+  worldU.wSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
+  worldU.wSkyTop.value.set(sky[0]); worldU.wSkyHor.value.set(mixHex(a.fog, b.fog, k)); if (grey > 0) { worldU.wSkyTop.value.lerp(f.color, grey); worldU.wSkyHor.value.lerp(f.color, grey); }
+  rayDay = L(a.ray, b.ray) * (1 - rain) * (1 - 0.4 * fog); rayU.uRayCol.value.copy(sun.color);
   worldU.wCloud.value *= (1 - 0.8 * fog) * (1 - 0.5 * rain) * (1 + 0.25 * wind);
   placeSun();
 }
@@ -301,7 +323,7 @@ export function setCaveMode(on: boolean) {
     rim.intensity = 0; scene.environmentIntensity = 0.04; glowMul = 2.2; worldU.wCloud.value = 0;
     placeSun();
   } else {
-    scene.background = skyTex; fog.near = 50; fog.far = 110; skySig = '';
+    scene.background = skyTex; fog.near = 40; fog.far = 112; skySig = '';
   }
 }
 export const inCaveLight = () => caveMode;

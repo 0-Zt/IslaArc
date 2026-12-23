@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { shoreMap, zoneSea } from './ocean';
+import { lighthouse } from '../assets/faro';
+import { meshVoxels } from '../assets/voxmesh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { vbox, MAT, blockMeshes } from '../assets/voxel';
 import { makeCanvas } from '../core/canvas';
@@ -27,16 +30,11 @@ SWAY_MAT.onBeforeCompile = sh => {
     transformed.x += sin(uTime * 2.1 + swW.x * 0.9 + swW.z * 0.6) * 0.09 * swK;
     transformed.z += cos(uTime * 1.7 + swW.x * 0.5 + swW.z * 0.8) * 0.05 * swK;`);
 };
-/* the sea around an outdoor zone */
-const seaTex = new THREE.CanvasTexture(makeCanvas(64, 64, x => {
-  x.fillStyle = '#3a8fc0'; x.fillRect(0, 0, 64, 64);
-  for (let k = 0; k < 26; k++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(160,220,255,.35)' : 'rgba(30,90,150,.35)'; x.fillRect(Math.random() * 64, Math.random() * 64, 6 + Math.random() * 12, 1 + Math.random() * 2); }
-}));
-seaTex.wrapS = seaTex.wrapT = THREE.RepeatWrapping; seaTex.magFilter = THREE.NearestFilter; seaTex.repeat.set(12, 12);
-export const SEA_MAT = new THREE.MeshLambertMaterial({ map: seaTex, color: '#8fb4bc', transparent: true, opacity: 0.86, depthWrite: false });
-export function seaScroll(dt: number) { seaTex.offset.x += dt * 0.012; seaTex.offset.y += dt * 0.006; }
-/** The sea around the burning island: the same water, greyer under the ash. */
-export const SEA_DARK = SEA_MAT.clone(); SEA_DARK.color = new THREE.Color(0.58, 0.66, 0.72);
+/* the sea around an outdoor zone: the same water as at home, with a shore map drawn from the floor plan */
+function seaFor(W: number, Hh: number, isLand: (x: number, z: number) => boolean, ox: number, oz: number, tint?: string) {
+  const M = 5, sm = shoreMap(W + M * 2, Hh + M * 2, 4); sm.fill((i, j) => isLand(i - M, j - M));
+  const m = zoneSea(sm.tex, ox - M, oz - M, W + M * 2, Hh + M * 2, tint); m.userData.shore = sm.tex; return m;
+}
 const SPRING_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.15, 1.1), transparent: true, opacity: 0.72, depthWrite: false });
 const STEAM_MAT = new THREE.MeshBasicMaterial({ color: '#f4f6f8', transparent: true, opacity: 0.5, depthWrite: false });
 const RIVER_MAT = new THREE.MeshLambertMaterial({ color: '#4aa8a0', transparent: true, opacity: 0.8, depthWrite: false });
@@ -151,7 +149,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   const GRASS = ['#6fae4a', '#73b24d', '#6caa48', '#70af4b'], SAND = ['#e8d8a0', '#e5d59d', '#eadaa4'];
   const land = (q: string) => q !== 'w' && q !== '#';
   if (isla) {
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(W + 90, Hh + 90), SEA_MAT); sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -0.12, Hh / 2); sea.renderOrder = 1; root.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(W + 90, Hh + 90), seaFor(W, Hh, (x, z) => x >= 0 && z >= 0 && x < W && z < Hh && land(at(x, z)), ox, oz)); sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, -0.12, Hh / 2); sea.renderOrder = 1; sea.receiveShadow = true; { const t = sea.material.userData.shore as THREE.Texture; sea.geometry.addEventListener('dispose', () => t.dispose()); } root.add(sea);
   }
   const river = (x: number, z: number) => selva && Math.min(x, z, W - 1 - x, Hh - 1 - z) >= 2;
   const riverGeo: THREE.BufferGeometry[] = [];
@@ -167,7 +165,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     };
     quad(-45, -45, W + 90, 45); quad(-45, Hh, W + 90, 45); quad(-45, 0, 45, Hh); quad(W, 0, 45, Hh);
     for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) { const c = at(x, z); if ((c === 'w' || c === 'S' || c === 'f') && !river(x, z)) quad(x, z, 1, 1); }
-    const sea = new THREE.Mesh(mergeGeometries(parts), selva ? SEA_MAT : SEA_DARK); sea.renderOrder = 1; root.add(sea);
+    const sea = new THREE.Mesh(mergeGeometries(parts), seaFor(W, Hh, (x, z) => x >= 0 && z >= 0 && x < W && z < Hh && !((at(x, z) === 'w' || at(x, z) === 'S' || at(x, z) === 'f') && !river(x, z)), ox, oz, selva ? '#ffffff' : '#a8a4a8')); sea.renderOrder = 1; sea.receiveShadow = true; { const t = sea.material.userData.shore as THREE.Texture; sea.geometry.addEventListener('dispose', () => t.dispose()); } root.add(sea);
   }
   // water not joined to the open sea is a hot spring (the burning island)
   const spring = new Set<string>();
@@ -416,16 +414,11 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
       vbox(S.bark, tx + 0.08, ty - 0.05, cz + 0.06, 0.12, 0.12, 0.12, '#6a4a2a'); vbox(S.bark, tx - 0.07, ty - 0.08, cz - 0.04, 0.12, 0.12, 0.12, '#5a3e24');
     }
     if (isla && c === 'F') {
-      // the lighthouse: a white tower with red bands, a glass lantern on top, a door facing the island
-      vbox(S.stone, cx, -0.15, cz, 1, 0.3, 1, '#8a8478');
-      vbox(S.stone, cx, 0.2, cz, 1.3, 0.4, 1.3, '#9a9488');
-      for (let k = 0; k < 8; k++) { const w = 1.0 - k * 0.04; vbox(S.brick, cx, 0.4 + k * 0.45 + 0.225, cz, w, 0.45, w, k % 2 ? '#b8443a' : '#f0ece4'); }
-      vbox(S.brick, cx, 4.08, cz, 1.0, 0.12, 1.0, '#3a3a40');
-      for (const [a, b] of [[-0.4, -0.4], [0.4, -0.4], [-0.4, 0.4], [0.4, 0.4]]) vbox(S.bark, cx + a, 4.45, cz + b, 0.06, 0.6, 0.06, '#2a2a30');
-      vbox(S.brick, cx, 4.82, cz, 0.95, 0.14, 0.95, '#b8443a'); vbox(S.brick, cx, 5.0, cz, 0.5, 0.22, 0.5, '#b8443a'); vbox(S.bark, cx, 5.2, cz, 0.06, 0.2, 0.06, '#2a2a30');
-      vbox(S.plank, cx, 0.75, cz + 0.4, 0.42, 0.7, 0.06, '#6a4a2a'); vbox(S.plank, cx, 1.12, cz + 0.4, 0.5, 0.06, 0.08, '#4a3420');
-      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.5, 0.62), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.45, 0.5) })); glass.position.set(cx, 4.45, cz); root.add(glass);
-      const beam = new THREE.Group(); beam.position.set(cx, 4.45, cz);
+      // the lighthouse, the same one that is seen from the sea
+      const q = 0.082, tw = lighthouse(q), tg = meshVoxels(tw.v, cx, q / 2, cz, 3), tm = new THREE.Mesh(tg, MAT.stone); tm.castShadow = tm.receiveShadow = true; root.add(tm);
+      const ly = tw.lampY + 0.05;
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.42, 0.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 0.45, 0.5) })); glass.position.set(cx, ly, cz); root.add(glass);
+      const beam = new THREE.Group(); beam.position.set(cx, ly, cz);
       for (const sd of [1, -1]) { const b2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 9), new THREE.MeshBasicMaterial({ color: '#fff4c8', transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending })); b2.position.z = sd * 4.8; beam.add(b2); }
       beam.visible = false; root.add(beam); v.lamp = { glass, beam };
     }

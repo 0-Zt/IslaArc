@@ -338,6 +338,17 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **La puerta se abre** y detrás está el mirador sobre la ciudad de arcilla.
 - **Arreglado:** al recargar, Brasa volvía a las ruinas y se quedaba esperando órdenes; ahora aparece junto al horno.
 
+## Agua y luz (v0.28)
+
+Referencia: Valheim. Las texturas siguen pixeladas; la luz y el agua, no.
+
+- **Un solo mar:** una malla continua con olas suaves que se mueven de verdad. Refleja el color del cielo, brilla con el sol o la luna en granitos de píxel, deja ver el fondo en lo bajo y lleva un encaje de espuma. Las zonas profundas son parte del agua.
+- **El arrecife:** rompientes con cara empinada, luz verde a través de la cresta y espuma que se derrama. Ya no hay columnas de bloques. Rocas gastadas con alga.
+- **La isla del faro:** torre redonda con galería, linterna y cúpula, casa del guardián, palmeras y muellecito. Tiene su propia orilla en el agua. De noche la luz barre el mar y se refleja en él. El faro de la isla que se explora es el mismo.
+- **Las otras islas** (faro, Ardiente, Selva) usan la misma agua, con espuma en su costa.
+- **Luz:** más contraste entre sol y sombra, luz que atraviesa las hojas, rayos suaves en la mañana y la tarde, bruma con la distancia, verdes menos neón y desenfoque más leve.
+- Código: `src/world/ocean.ts` (el agua), `src/world/water.ts` (la malla), `src/assets/faro.ts` (modelos).
+
 ## Pendiente
 
 - **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.
@@ -345,7 +356,7 @@ Ver también **docs/diseno-exploracion.md** (exploración, inventos y combates p
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
 - **Hierba alta en la isla principal** y revisar la dificultad del gólem.
-- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.28), y capítulo 16, El horno del mundo, con el final (v0.29). La historia aprobada está en docs/vision.md.
+- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.29), y capítulo 16, El horno del mundo, con el final (v0.30). La historia aprobada está en docs/vision.md.
 
 ## Decisiones tomadas
 

@@ -33,6 +33,9 @@ export const worldU = {
   wTime: { value: 0 }, wNoise: { value: noiseTex() },
   wCloud: { value: 0 },    // how dark the cloud shadows are (0 underground)
   wWind: { value: 1 },
+  wSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5) }, wSunCol: { value: new THREE.Color(1, 1, 1) },   // sun or moon
+  wSkyTop: { value: new THREE.Color('#5aa6e6') }, wSkyHor: { value: new THREE.Color('#cfe6f2') },       // what the water mirrors
+  wView: { value: new THREE.Vector2(1, 1) },                                                            // size of the picture, in pixels
   wBlocks: { value: null as THREE.Texture | null },   // the block textures, one per layer
 };
 
@@ -85,6 +88,9 @@ THREE.MeshLambertMaterial.prototype.onBeforeCompile = function (sh: THREE.WebGLP
 #ifdef W_BLOCK
 varying float vLayer; uniform mediump sampler2DArray wBlocks;
 #endif
+#if defined(W_LEAF) || defined(W_GRASS)
+uniform vec3 wSunDir, wSunCol;
+#endif
 ${CLOUD_GLSL}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
   #ifdef W_BLOCK
@@ -95,5 +101,10 @@ ${CLOUD_GLSL}`)
     diffuseColor.rgb *= mix(vec3(0.80, 0.92, 0.94), vec3(1.16, 1.06, 0.92), smoothstep(0.3, 0.7, gp));
   #endif`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  #if defined(W_LEAF) || defined(W_GRASS)
+    // light that comes through the leaves from behind, warmer than the light on them
+    float thru = clamp(0.35 - 0.65 * dot(normal, (viewMatrix * vec4(wSunDir, 0.0)).xyz), 0.0, 1.0);
+    reflectedLight.directDiffuse += diffuseColor.rgb * wSunCol * vec3(0.085, 0.095, 0.03) * thru;
+  #endif
   if (wCloud > 0.0) reflectedLight.directDiffuse *= 1.0 - cloudAt(vWs.xz);`);
 };

@@ -4,7 +4,7 @@ import { scene } from '../render/renderer';
 import { nightK } from '../render/daynight';
 import { vbox } from '../assets/voxel';
 import { hash } from '../core/random';
-import { SWAY, SWAY_MAT, seaScroll } from './cavebuild';
+import { SWAY, SWAY_MAT } from './cavebuild';
 import { smoke } from './particles';
 import { tileUnder, topY } from './island';
 
@@ -112,7 +112,6 @@ export function zoneLifeStop() {
 export function tickZoneLife(dt: number, T: number, lead: THREE.Vector3) {
   SWAY.uniforms.uTime.value = T;
   if (!on) return;
-  seaScroll(dt);
   const day = 1 - nightK;
   // butterflies: hop from flower to flower by day
   let n = 0;

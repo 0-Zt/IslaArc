@@ -85,8 +85,8 @@ La pregunta de fondo: **¿quién hizo a las figuras y qué pasó con los Alfarer
 **Bruma, la quinta figura.** Quedó a medias cuando la montaña se enojó. Su **cuerpo** es la figurita cruda escondida en el piso 1 de la cueva (la de la runa igual a la de Arci). Su **voz** viaja en la lámpara del barco sin luces, que se perdió cuando se apagó el faro y volvió cuando el jugador lo encendió.
 
 - **14 · La quinta mano (hecho, v0.27):** subir al barco, escuchar a Bruma, terminarla en el horno de forja con la receta del mural (tierra, raíz, fuego y agua de mar) y abrir la puerta. Termina en el mirador, viendo la ciudad encendida.
-- **15 · La ciudad de arcilla (v0.28):** enorme, vacía, con la mesa puesta. Puertas y camas del porte de las figuras. La campana la toca el Guardián cada tarde, para que los perdidos sepan volver.
-- **16 · El horno del mundo (v0.29):** el Guardián no reconoce a nadie. No se le gana a golpes: cada figura le muestra lo que aprendió y Brasa enciende la llama de su pecho.
+- **15 · La ciudad de arcilla (v0.29):** enorme, vacía, con la mesa puesta. Puertas y camas del porte de las figuras. La campana la toca el Guardián cada tarde, para que los perdidos sepan volver.
+- **16 · El horno del mundo (v0.30):** el Guardián no reconoce a nadie. No se le gana a golpes: cada figura le muestra lo que aprendió y Brasa enciende la llama de su pecho.
 - **Final:** en la última pared hay una huella de mano sin terminar. El juego pide apoyar un dedo en la pantalla, y calza: el último Alfarero es quien juega. Después se sigue jugando: la campana llega a la isla y se pueden modelar figuras propias.
 
 ## Cómo crece un capítulo
@@ -166,8 +166,9 @@ Antes de agregar algo, cuatro preguntas. Si responde que sí a dos o más, entra
 | v0.25 · hecho | **La isla crece:** el volcán como montaña con su puerta, edificios que cambian por nivel, etapas de la isla y los dos primeros vecinos | — |
 | v0.26 · hecho | **Clima y visitas:** lluvia, viento, niebla, gaviota, tortuga, estrellas fugaces y el barco sin luces | — |
 | v0.27 · hecho | **La quinta mano:** Bruma, el barco sin luces, la puerta abierta, el mirador; el mar bravo rehecho | Cap. 14 |
-| v0.28 | **La ciudad de arcilla:** bajar a la ciudad y saber quién toca la campana | Cap. 15 |
-| v0.29 | **El horno del mundo:** el Guardián y el final | Cap. 16 |
+| v0.28 · hecho | **Agua y luz:** mar continuo con reflejos y espuma, faro nuevo, mejor iluminación | — |
+| v0.29 | **La ciudad de arcilla:** bajar a la ciudad y saber quién toca la campana | Cap. 15 |
+| v0.30 | **El horno del mundo:** el Guardián y el final | Cap. 16 |
 
 Ver docs/plan-figuras.md para el repaso completo y las referencias de otros juegos.
 
