@@ -318,7 +318,7 @@ export function setCaveMode(on: boolean) {
   const fog = scene.fog as THREE.Fog;
   if (on) {
     scene.background = CAVE_BG; fog.color.copy(CAVE_BG); fog.near = 21; fog.far = 34;
-    hemi.color.set('#b4aed0'); hemi.groundColor.set('#3a3028'); hemi.intensity = 1.7;
+    hemi.color.set('#a4b0e0'); hemi.groundColor.set('#40342c'); hemi.intensity = 1.75;
     sun.color.set('#ffcf9a'); sun.intensity = 1.3; sunEl = 70; sunAz = 100;
     rim.intensity = 0; scene.environmentIntensity = 0.04; glowMul = 2.2; worldU.wCloud.value = 0;
     placeSun();

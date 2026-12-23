@@ -157,6 +157,7 @@ const LAYERS: MatKey[] = ['bark', 'birch', 'stone', 'brick', 'thatch', 'plank', 
   t.generateMipmaps = true; t.needsUpdate = true;
   worldU.wBlocks.value = t;
 }
+const GLASS = ['#ffd98a', '#ffe09a', '#ffd27a'].flatMap(h => [1, 0.8].map(k => new THREE.Color(h).multiplyScalar(k)));
 export const BLOCK_MAT = worldFx(new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.14, 1.14, 1.14) }), 'block');
 /** The meshes of a model made of blocks: one for everything solid, one more for its leaves if it has any. */
 export function blockMeshes(parts: Partial<Record<MatKey, THREE.BufferGeometry[]>>, shadow = true) {
@@ -166,7 +167,10 @@ export function blockMeshes(parts: Partial<Record<MatKey, THREE.BufferGeometry[]
     if (!list.length) continue;
     const g = mergeGeometries(list), n = LAYERS.indexOf(k);
     if (n < 0) { mesh(g, MAT[k]); continue; }
-    g.setAttribute('layer', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); solid.push(g);
+    // window panes are told apart by their colour: they get a third added to the layer, and the shader lights them at night
+    const L = new Float32Array(g.attributes.position.count).fill(n), c = g.attributes.color;
+    if (k === 'plank') for (let i = 0; i < L.length; i++) if (GLASS.some(q => Math.abs(q.r - c.getX(i)) + Math.abs(q.g - c.getY(i)) + Math.abs(q.b - c.getZ(i)) < 0.012)) L[i] = n + 0.33;
+    g.setAttribute('layer', new THREE.BufferAttribute(L, 1)); solid.push(g);
   }
   if (solid.length) mesh(solid.length > 1 ? mergeGeometries(solid) : solid[0], BLOCK_MAT);
   return out;

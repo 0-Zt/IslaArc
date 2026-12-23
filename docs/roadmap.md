@@ -349,6 +349,15 @@ Referencia: Valheim. Las texturas siguen pixeladas; la luz y el agua, no.
 - **Luz:** más contraste entre sol y sombra, luz que atraviesa las hojas, rayos suaves en la mañana y la tarde, bruma con la distancia, verdes menos neón y desenfoque más leve.
 - Código: `src/world/ocean.ts` (el agua), `src/world/water.ts` (la malla), `src/assets/faro.ts` (modelos).
 
+## Luz en cuevas y edificios (v0.29)
+
+Regla de esta versión: que se vea mejor sin pedirle más al celular.
+
+- **Mapa de luz** (`src/render/lightmap.ts`): una textura pequeña vista desde arriba guarda la luz de todos los faroles, ventanas, cristales, hongos y lava, con la sombra de las paredes. Cada material la lee una sola vez, así que cien luces cuestan lo mismo que una. Solo se recalcula cuando algo se enciende, se construye o se rompe.
+- **Edificios:** las ventanas se encienden al atardecer; faroles, horno, taller, muelle y la puerta del volcán iluminan casas, árboles y figuras, no solo el suelo. Sombra suave al pie de los edificios.
+- **Cuevas:** cada cristal, hongo y río de lava ilumina con su color y las paredes tapan la luz. La oscuridad es menos negra. Se quitaron las 5 luces en tiempo real; queda solo la linterna del equipo.
+- **Lava** con placas de costra que se mueven, y **pozas, ríos y termas** con ondas que reflejan las luces cercanas.
+
 ## Pendiente
 
 - **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.
@@ -356,7 +365,7 @@ Referencia: Valheim. Las texturas siguen pixeladas; la luz y el agua, no.
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
 - **Hierba alta en la isla principal** y revisar la dificultad del gólem.
-- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.29), y capítulo 16, El horno del mundo, con el final (v0.30). La historia aprobada está en docs/vision.md.
+- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.30), y capítulo 16, El horno del mundo, con el final (v0.31). La historia aprobada está en docs/vision.md.
 
 ## Decisiones tomadas
 

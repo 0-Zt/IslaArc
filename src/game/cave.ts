@@ -9,7 +9,9 @@ import BARCO from '../data/barco.json';
 import { genDepth, CAMP, DOOR, VIEW } from './depths';
 import { scene, camera, controls, cancelFly, setCaveMode, inCaveLight, FR } from '../render/renderer';
 import { refreshDay } from '../render/daynight';
-import { buildFloor, lavaScroll, GLOW, DIR_ANGLE, CAVE_X, CAVE_Z, FARO_X, FARO_Z, ARD_X, ARD_Z, SEL_X, SEL_Z, HON_X, HON_Z, BAR_X, BAR_Z, type FloorView, type Golem } from '../world/cavebuild';
+import { zoneLight, type Lamp } from '../render/lightmap';
+import { worldU } from '../render/shading';
+import { buildFloor, GLOW, DIR_ANGLE, CAVE_X, CAVE_Z, FARO_X, FARO_Z, ARD_X, ARD_Z, SEL_X, SEL_Z, HON_X, HON_Z, BAR_X, BAR_Z, type FloorView, type Golem } from '../world/cavebuild';
 import { zoneLifeStart, zoneLifeStop, tickZoneLife } from '../world/zonelife';
 import { nightK } from '../render/daynight';
 import { vbox } from '../assets/voxel';
@@ -180,12 +182,10 @@ let slides: Slide[] = [];
 const local = (x: number, z: number, y = 0) => new THREE.Vector3(x + 0.5, y, z + 0.5);
 const world = (x: number, z: number, y = 0) => new THREE.Vector3(OX + x + 0.5, y, OZ + z + 0.5);
 
-/* lights: a fixed pool while underground (same count on every floor, so shaders compile once) */
-const POOL = 5;
-let lights: THREE.PointLight[] = [];
+/* lights: all the still ones live in the light map (render/lightmap.ts); only the team's lantern is a real one */
 let partyLight: THREE.PointLight | null = null;
 interface Slot { pos: THREE.Vector3; color: string; base: number; dist: number; flick: number; on: () => number }
-let slots: Slot[] = [];
+let slots: Slot[] = [], bakeAt = 0;
 
 /* embers: little bright squares rising from the lava (basic material: they glow without light) */
 const EMB = 70;
@@ -257,7 +257,6 @@ export function enterZone(z: ZoneId, immediate = false) {
 
     document.body.classList.add('incave');
     $('caveUI').hidden = false; $('bottom').hidden = true;
-    if (z !== 'faro') for (let k = 0; k < POOL; k++) { const l = new THREE.PointLight('#ffb070', 0, 6, 1.6); scene.add(l); lights.push(l); }
     partyLight = new THREE.PointLight('#ffd8a0', 5, 7.5, 1.4); scene.add(partyLight);
     scene.add(embers);
     const ids: CharId[] = ['arci', ...(['musgo', 'brasa', 'marea', 'bruma'] as CharId[]).filter(id => crew.some(c => c.id === id))];
@@ -279,7 +278,6 @@ export function exitZone(immediate = false) {
     unloadFloor();
     for (const m of party) scene.remove(m.c.root);
     party = [];
-    for (const l of lights) scene.remove(l); lights = [];
     if (partyLight) scene.remove(partyLight); partyLight = null;
     scene.remove(embers); emberList.length = 0;
     active = false; held = null; path = []; pendingAct = null; moving = false; busyT = 0;
@@ -472,18 +470,12 @@ function setupLights() {
   for (const [x, z] of cellsOf(fi, 't')) slots.push({ pos: world(x, z, 1.3), color: '#ff9a40', base: 7, dist: 7, flick: 1, on: () => st.lit.includes(K(x, z)) ? 1 : 0 });
   for (const [x, z] of cellsOf(fi, 'Q')) slots.push({ pos: world(x, z, 1.4), color: '#ffc8d8', base: 4, dist: 5, flick: 0.1, on: () => ZS().caracola ? 0 : 1 });
   for (const [x, z] of cellsOf(fi, 'A')) slots.push({ pos: world(x, z, 1.2), color: '#ffd890', base: 5, dist: 6, flick: 0.15, on: () => st.door ? 1 : 0.15 });
-  // lava: a few lights spread along the river
-  const lava = cellsOf(fi, '~');
-  if (lava.length) {
-    const rows = [...new Set(lava.map(p => p[1]))];
-    const groups: [number, number][][] = [];
-    for (let r = 0; r < rows.length; r++) { if (r > 0 && rows[r] === rows[r - 1] + 1) groups[groups.length - 1].push(...lava.filter(p => p[1] === rows[r])); else groups.push(lava.filter(p => p[1] === rows[r])); }
-    for (const g of groups) {
-      const xs = g.map(p => p[0]), zs = g.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), zc = (Math.min(...zs) + Math.max(...zs)) / 2;
-      const n = g.length > 14 ? 2 : 1;
-      for (let k = 0; k < n; k++) { const x = x0 + (x1 - x0) * (n === 1 ? 0.5 : k === 0 ? 0.25 : 0.75); slots.push({ pos: world(x, zc, 0.9), color: '#ff6a20', base: 8, dist: 6.5, flick: 0.5, on: () => 1 }); }
-    }
-  }
+  // lava lights its banks all along; mushrooms and embers give a little
+  for (const [x, z] of cellsOf(fi, '~')) slots.push({ pos: world(x, z, 0.5), color: '#ff5a18', base: 1.5, dist: 3.4, flick: 0.5, on: () => st.fill.includes(K(x, z)) ? 0 : 1 });
+  for (const [x, z] of cellsOf(fi, 'l')) slots.push({ pos: world(x, z, 0.5), color: '#ff5a18', base: 1.8, dist: 3.2, flick: 0.5, on: () => cooled(K(x, z)) ? 0 : 1 });
+  for (const [x, z] of cellsOf(fi, 'b')) slots.push({ pos: world(x, z, 0.2), color: '#ff6a28', base: 0.8, dist: 2, flick: 0.4, on: () => 1 });
+  for (const [x, z] of cellsOf(fi, 'm')) slots.push({ pos: world(x, z + 0.4, 1), color: '#ff9a50', base: 5, dist: 5, flick: 0.6, on: () => 1 });
+  for (const [x, z] of FLOORS[fi].decor.mushrooms) slots.push({ pos: world(x, z, 0.4), color: '#58e0b8', base: 1.7, dist: 2.6, flick: 0.1, on: () => 1 });
   for (const [x, z] of cellsOf(fi, 'E')) slots.push({ pos: world(x, z, 2.6), color: '#ff9a40', base: 6, dist: 6, flick: 0.6, on: () => st.lit.includes(K(x, z)) ? 1 : 0 });
   for (const [x, z] of cellsOf(fi, 'Z')) slots.push({ pos: world(x, z + 0.6, 1), color: '#ffa050', base: 8, dist: 7, flick: 0.7, on: () => S.flags.forjaViva ? 1 : 0.25 });
   for (const [x, z] of cellsOf(fi, 'C')) slots.push({ pos: world(x, z, 0.9), color: '#70d8ff', base: 3.5, dist: 4.5, flick: 0.1, on: () => st.mined.includes(K(x, z)) ? 0.15 : 1 });
@@ -493,9 +485,7 @@ function setupLights() {
   for (const [x, z] of cellsOf(fi, '>')) if (zone === 'hondo') slots.push({ pos: world(x, z + 0.4, 1.4), color: '#a8c0ff', base: 3, dist: 4.5, flick: 0.2, on: () => 1 });
   for (const [x, z] of cellsOf(fi, '&')) slots.push({ pos: world(x, z + 0.3, 1.3), color: '#cfe0ff', base: 7, dist: 6, flick: 0.2, on: () => S.flags.brumaVoz ? 0.3 : 1 });
   if (theme() === 'mirador') for (const [x, z] of [[2, -1], [6, -3], [10, -1]]) slots.unshift({ pos: world(x, z, 1.6), color: '#ffc880', base: 9, dist: 11, flick: 0.1, on: () => 1 });
-  if (zone === 'hondo') slots.sort((a, b) => (a.color === '#70d8ff' ? 1 : 0) - (b.color === '#70d8ff' ? 1 : 0));   // the stairs and the rope before the crystals
-  slots = slots.slice(0, POOL);
-  lights.forEach((l, k) => { const s = slots[k]; if (!s) { l.intensity = 0; return; } l.position.copy(s.pos); l.color.set(s.color); l.distance = s.dist; });
+  bakeAt = 0;
 }
 
 /* ---------- rules ---------- */
@@ -1541,7 +1531,6 @@ export function tickCave(dt: number, T: number) {
   }
   for (const c of view.crystals.values()) { const d = (c as any).decal as THREE.Mesh; if (d.visible) (d.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.2 * Math.sin(clock * 1.7 + c.position.x); }
   // lava and embers
-  lavaScroll(dt);
   tickBurning(dt);
   emberAcc += dt * view.embers.length * 0.35;
   while (emberAcc > 1) { emberAcc--; const e = view.embers[Math.floor(Math.random() * view.embers.length)]; if (e && !st.fill.includes(K(Math.floor(e.x - OX), Math.floor(e.z - OZ)))) spawnEmber(e.x + (Math.random() - 0.5) * 0.8, e.z + (Math.random() - 0.5) * 0.8); }
@@ -1550,7 +1539,14 @@ export function tickCave(dt: number, T: number) {
   emberList.forEach((p, k) => { const s = p.s * Math.min(1, p.life * 2); _m.makeScale(s, s, s).setPosition(p.x, p.y, p.z); embers.setMatrixAt(k, _m); });
   embers.count = emberList.length; embers.instanceMatrix.needsUpdate = true;
   // lights
-  lights.forEach((l, k) => { const s = slots[k]; if (!s) return; const f = 1 + (Math.sin(clock * 13 + k * 2) * 0.12 + Math.sin(clock * 5.1 + k) * 0.1) * s.flick; l.intensity = s.base * s.on() * f; });
+  bakeAt -= dt;
+  if (bakeAt <= 0) {
+    // redrawn only when a fire is lit, a crystal mined or a wall broken (a few milliseconds)
+    bakeAt = 0.2; const on = slots.map(s => s.on()), W = map[0].length, H = map.length, wall = (i: number, j: number) => { const c = map[j - 1]?.[i - 1]; return c === '#' || c === '%' || (c === 'X' && !st.broken.includes(K(i - 1, j - 1))); };
+    zoneLight.bake(`${zone}${fi}:${map.join('')}:${on.map(v => v.toFixed(1)).join()}:${st.broken.join()}`, { x0: OX - 1, z0: OZ - 1, w: W + 2, h: H + 2, blocked: dim() ? wall : () => false },
+      slots.map((s, k): Lamp => ({ x: s.pos.x, z: s.pos.z, r: s.dist, color: s.color, k: s.base * on[k] * 0.46 })));
+  }
+  zoneLight.use(); worldU.wLMK.value = (dim() ? 1 : 0.25 + 0.75 * nightK) * (1 + 0.05 * Math.sin(clock * 11) + 0.04 * Math.sin(clock * 5.3)); worldU.wGlass.value = dim() ? 0.8 : nightK;
   if (partyLight) { const p = L.c.root.position; partyLight.position.set(p.x, 1.7, p.z + 0.4); partyLight.intensity = (dim() ? 5.5 : 4 * nightK) * (1 + Math.sin(clock * 9) * 0.04); }
   if (npcFig) {
     animFigure(npcFig, dt, T);
@@ -1559,6 +1555,8 @@ export function tickCave(dt: number, T: number) {
   }
   // bats, beetles, drips and the darkness that only opens around light
   const ls: Light[] = []; for (const f of glowSpots) { const l = f(); if (l) ls.push(l); }
+  // the dark opens as far as each lamp of the light map reaches
+  for (const s of slots) { const o = s.on(); if (o > 0.2) ls.push({ x: s.pos.x, z: s.pos.z, r: s.dist * 0.72 * Math.min(1, 0.6 + o * 0.4) }); }
   if (zone === 'hondo') remember(L.x, L.z);
   if (theme() === 'cueva') tickLife(dt, T, L.c.root.position, ls, (L.c.id === 'brasa' && S.flags.corazon ? 7.6 : 5.6) + (zone === 'hondo' ? 1.2 : 0), zone === 'hondo' ? memory : undefined);
   else if (!dim()) tickZoneLife(dt, T, L.c.root.position);

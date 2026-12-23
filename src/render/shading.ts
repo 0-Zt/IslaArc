@@ -35,6 +35,8 @@ export const worldU = {
   wWind: { value: 1 },
   wSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.5) }, wSunCol: { value: new THREE.Color(1, 1, 1) },   // sun or moon
   wSkyTop: { value: new THREE.Color('#5aa6e6') }, wSkyHor: { value: new THREE.Color('#cfe6f2') },       // what the water mirrors
+  wLM: { value: null as THREE.Texture | null }, wLMB: { value: new THREE.Vector4(0, 0, 1, 1) },            // the light map and the ground it covers
+  wLMK: { value: 0 }, wGlass: { value: 0 },                                                               // how strong it is now; how lit the windows are
   wView: { value: new THREE.Vector2(1, 1) },                                                            // size of the picture, in pixels
   wBlocks: { value: null as THREE.Texture | null },   // the block textures, one per layer
 };
@@ -47,6 +49,11 @@ float cloudAt(vec2 p) {
   float n = texture2D(wNoise, q * 0.017 + vec2(wTime * 0.0045, wTime * 0.0022)).r;
   return smoothstep(0.52, 0.64, n) * wCloud;
 }`;
+
+/** Reads the light map: rgb light at a place, a = contact shade. */
+export const LM_GLSL = `
+uniform sampler2D wLM; uniform vec4 wLMB; uniform float wLMK;
+vec4 lampAt(vec2 p) { vec2 u = (p - wLMB.xy) * wLMB.zw; return u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0 ? vec4(0.0, 0.0, 0.0, 1.0) : texture2D(wLM, u) * vec4(2.0, 2.0, 2.0, 1.0); }`;
 
 /** Marks a material: 'leaf' and 'grass' move with the wind, 'ground' gets the colour patches,
     'block' takes its detail texture from the layer written in each vertex. */
@@ -86,12 +93,12 @@ THREE.MeshLambertMaterial.prototype.onBeforeCompile = function (sh: THREE.WebGLP
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>\nvarying vec3 vWs;
 #ifdef W_BLOCK
-varying float vLayer; uniform mediump sampler2DArray wBlocks;
+varying float vLayer; uniform mediump sampler2DArray wBlocks; uniform float wGlass;
 #endif
 #if defined(W_LEAF) || defined(W_GRASS)
 uniform vec3 wSunDir, wSunCol;
 #endif
-${CLOUD_GLSL}`)
+${CLOUD_GLSL}${LM_GLSL}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
   #ifdef W_BLOCK
     diffuseColor.rgb *= texture(wBlocks, vec3(vUv, floor(vLayer + 0.5))).rgb;
@@ -101,6 +108,24 @@ ${CLOUD_GLSL}`)
     diffuseColor.rgb *= mix(vec3(0.80, 0.92, 0.94), vec3(1.16, 1.06, 0.92), smoothstep(0.3, 0.7, gp));
   #endif`)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+  #ifndef W_GROUND
+  if (wLMK > 0.001)
+  #endif
+  {
+    // walls look at the light on the ground in front of them, so each face gets its own
+    vec3 wn = inverseTransformDirection(normal, viewMatrix);
+    vec4 lm = lampAt(vWs.xz + wn.xz * 0.35);
+    float hf = exp(-max(0.0, vWs.y - 1.3) * 0.65) * (0.78 + 0.22 * wn.y);
+    reflectedLight.directDiffuse += diffuseColor.rgb * lm.rgb * (wLMK * hf);
+    #if defined(W_GROUND)
+      reflectedLight.indirectDiffuse *= lm.a; reflectedLight.directDiffuse *= mix(1.0, lm.a, 0.5);
+    #elif defined(W_BLOCK)
+      if (wn.y > 0.5 && vWs.y < 0.12) { reflectedLight.indirectDiffuse *= lm.a; reflectedLight.directDiffuse *= mix(1.0, lm.a, 0.6); }
+    #endif
+  }
+  #ifdef W_BLOCK
+    if (wGlass > 0.001 && fract(vLayer + 0.05) > 0.2) totalEmissiveRadiance += diffuseColor.rgb * vec3(2.3, 1.45, 0.62) * wGlass;   // window panes
+  #endif
   #if defined(W_LEAF) || defined(W_GRASS)
     // light that comes through the leaves from behind, warmer than the light on them
     float thru = clamp(0.35 - 0.65 * dot(normal, (viewMatrix * vec4(wSunDir, 0.0)).xyz), 0.0, 1.0);

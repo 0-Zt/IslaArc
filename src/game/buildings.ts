@@ -9,6 +9,7 @@ import { rocks } from '../world/rocks';
 import { puff, smoke } from '../world/particles';
 import { MODELS, modelScaffold } from '../assets/buildings';
 import { lampK } from '../render/daynight';
+import { islandLight, type Lamp } from '../render/lightmap';
 import { S, DATA, afford, pay, gain, type Cost, type SavedBuilding, type ResKey } from './state';
 import { RECIPES, MAX_QUEUE, makesThings, jobSeconds, finishInvention, hammerPower } from './production';
 import { stumps } from './forest';
@@ -198,7 +199,31 @@ function finishJob(b: Building, job: string) {
   emit('smelted', b, job);
 }
 
+/* What shines on the island at night, for the light map: lanterns, windows, fires. */
+let bakeIn = 0;
+function islandLamps() {
+  const out: Lamp[] = [], v = new THREE.Vector3(), add = (x: number, z: number, r: number, color: string, k: number) => out.push({ x, z, r, color, k });
+  for (const b of buildings) {
+    if (!isDone(b)) continue;
+    const front = (z: number, x = 0) => b.group.localToWorld(v.set(x, 0, z));
+    if (b.type === 'farol') { front(0); add(v.x, v.z, 4.6 + b.lvl * 0.4, '#ffa24c', 1.35); }
+    else if (b.type === 'muelle') { front(1.5, -0.3); add(v.x, v.z, 4, '#ffb45c', 1.2); }
+    else if (b.type === 'casa') { front(1.25, -0.2); add(v.x, v.z, 2.8, '#ffc070', 1.1); front(0, 1.25); add(v.x, v.z, 2, '#ffc070', 0.7); }
+    else if (b.type === 'taller') { front(0.9, 0.5); add(v.x, v.z, 3, '#ffc070', 1); }
+    else if (b.type === 'horno') { front(0.95); add(v.x, v.z, b.jobs.length ? 3.6 : 2.2, '#ff7a30', b.jobs.length ? 1.6 : 0.5); }
+  }
+  S.ruins.lit.forEach((on, k) => { const t = S.ruins.lit.length && on ? buildings.filter(b => b.type === 'brasero')[k] : null; if (t) { t.group.getWorldPosition(v); add(v.x, v.z, 4, '#ff8a3c', 1.4); } });
+  const door = S.cave?.at; if (door) add(door[0] - N / 2 + 0.5, door[1] - N / 2 + 1.3, 4, '#ff9a50', 1.2);   // the fires at the door of the volcano
+  return out;
+}
+function bakeIsland() {
+  const SOLID = (i: number, j: number) => { const b = tileAt(i, j)?.building; return !!b && isDone(b) && !['farol', 'cerco', 'macetero', 'ceibo', 'brasero', 'muelle', 'banca'].includes(b.type); };
+  const lamps = islandLamps(), solids = buildings.filter(b => isDone(b)).map(b => `${b.type}${b.i},${b.j}`).join();
+  const o = -N / 2;   // the corner of the grid, in world units
+  islandLight.bake(solids + '|' + lamps.map(l => `${l.x.toFixed(1)},${l.z.toFixed(1)},${l.r},${l.k}`).join(), { x0: o, z0: o, w: N, h: N, blocked: SOLID }, lamps);
+}
 export function tickBuildings(dt: number) {
+  bakeIn -= dt; if (bakeIn <= 0) { bakeIn = 0.5; bakeIsland(); }
   const brasaFar = hasPerk('brasa', 5);
   for (const b of buildings) {
     if (!isDone(b)) continue;
@@ -206,7 +231,7 @@ export function tickBuildings(dt: number) {
     if ((b.type === 'farol' || b.type === 'muelle') && b.glow) {
       const f = lampK * (1 + 0.06 * Math.sin(performance.now() / 180 + b.i));
       (b.glow.material as THREE.MeshBasicMaterial).color.setRGB(0.4 + 2.6 * f, 0.3 + 1.5 * f, 0.12 + 0.4 * f);
-      if (b.light) { (b.light.material as THREE.MeshBasicMaterial).opacity = 0.55 * f; b.light.visible = f > 0.02; }
+      if (b.light) { (b.light.material as THREE.MeshBasicMaterial).opacity = 0.16 * f; b.light.visible = f > 0.02; }
     }
     if (makesThings(b.type)) {
       const job = b.jobs[0], on = !!job;

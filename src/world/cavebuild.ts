@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { shoreMap, zoneSea } from './ocean';
+import { shoreMap, zoneSea, stillWater, lavaMaterial } from './ocean';
 import { lighthouse } from '../assets/faro';
 import { meshVoxels } from '../assets/voxmesh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -35,11 +35,11 @@ function seaFor(W: number, Hh: number, isLand: (x: number, z: number) => boolean
   const M = 5, sm = shoreMap(W + M * 2, Hh + M * 2, 4); sm.fill((i, j) => isLand(i - M, j - M));
   const m = zoneSea(sm.tex, ox - M, oz - M, W + M * 2, Hh + M * 2, tint); m.userData.shore = sm.tex; return m;
 }
-const SPRING_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 1.15, 1.1), transparent: true, opacity: 0.72, depthWrite: false });
+const SPRING_MAT = stillWater('#54cfc4', 0.78, true);
 const STEAM_MAT = new THREE.MeshBasicMaterial({ color: '#f4f6f8', transparent: true, opacity: 0.5, depthWrite: false });
-const RIVER_MAT = new THREE.MeshLambertMaterial({ color: '#4aa8a0', transparent: true, opacity: 0.8, depthWrite: false });
+const RIVER_MAT = stillWater('#2f8f88', 0.84, true);
 /** Still water underground: a dark pool that catches a little of the light. */
-const POOL_MAT = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 0.42, 0.62), transparent: true, opacity: 0.78, depthWrite: false });
+const POOL_MAT = stillWater('#1d5c7c', 0.86);
 export const cellPos = (x: number, z: number, y = 0) => new THREE.Vector3(CAVE_X + x + 0.5, y, CAVE_Z + z + 0.5);
 
 type L = THREE.BufferGeometry[];
@@ -58,18 +58,7 @@ export const GLOW = {
   ember: glow(1.7, 0.55, 0.12), obsGlint: glow(1.2, 0.6, 2.2),
   eye: glow(0.25, 0.08, 0.05), eyeOn: glow(3, 1.2, 0.3), orb: glow(0.3, 0.3, 0.35), orbOn: glow(2.6, 2.2, 1.2), shell: glow(2.2, 1.7, 1.6),
 };
-const lavaTex = new THREE.CanvasTexture(makeCanvas(64, 64, x => {
-  for (let i = 0; i < 64; i++) for (let j = 0; j < 64; j++) {
-    const v = 0.5 + 0.25 * Math.sin(i * 0.35 + Math.sin(j * 0.21) * 2) + 0.25 * Math.sin(j * 0.29 + Math.cos(i * 0.17) * 2);
-    const r = 200 + v * 55, g = 60 + v * 120, b = 10 + v * 30;
-    x.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`; x.fillRect(i, j, 1, 1);
-  }
-  // a dark crust that floats on top, so the river reads as moving rock and not as a flat light
-  for (let k = 0; k < 26; k++) { const cx = Math.random() * 64, cy = Math.random() * 64, w = 4 + Math.random() * 9, h = 2 + Math.random() * 5;
-    x.fillStyle = 'rgba(70,22,8,.75)'; x.fillRect(cx, cy, w, h); x.fillStyle = 'rgba(40,12,6,.6)'; x.fillRect(cx + 1, cy + 1, w - 2, Math.max(1, h - 2)); }
-}));
-lavaTex.wrapS = lavaTex.wrapT = THREE.RepeatWrapping; lavaTex.magFilter = THREE.NearestFilter;
-export const LAVA_MAT = new THREE.MeshBasicMaterial({ map: lavaTex, color: new THREE.Color(1.55, 1.0, 0.8) });
+export const LAVA_MAT = lavaMaterial();
 const glowTex = new THREE.CanvasTexture(makeCanvas(64, 64, x => { const g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(255,200,120,0.9)'); g.addColorStop(0.5, 'rgba(255,140,60,0.3)'); g.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); }));
 export const lightDecal = (size: number, color = '#ffb070') => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: glowTex, color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.8 }));
@@ -866,7 +855,6 @@ function stalagmite(S: Record<string, L>, cx: number, cz: number, x: number, z: 
   const h = 0.6 + H(x, z, 77) * 0.6;
   vbox(S.stone, cx, h * 0.25, cz, 0.42, h * 0.5, 0.42, '#5a4e44'); vbox(S.stone, cx, h * 0.62, cz, 0.28, h * 0.3, 0.28, '#665a4e'); vbox(S.stone, cx, h * 0.86, cz, 0.14, h * 0.2, 0.14, '#72665a');
 }
-export function lavaScroll(dt: number) { lavaTex.offset.x += dt * 0.03; lavaTex.offset.y += dt * 0.012; }
 
 /** A fire salamander: a long body of black stone with glowing cracks, a head with ember eyes, four legs
     and a tail in three parts. Built as parts so it can rear up, snap and swing its tail in a fight. */

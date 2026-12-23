@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng } from '../core/random';
-import { worldU, CLOUD_GLSL } from '../render/shading';
+import { worldU, CLOUD_GLSL, LM_GLSL } from '../render/shading';
 
 /* The look of the water (v0.28), shared by the sea of the main island and by the other islands.
    Textures stay pixelated, light does not: the surface has smooth waves, mirrors the colour of the
@@ -153,5 +153,41 @@ export function zoneSea(tex: THREE.Texture, x0: number, z0: number, w: number, h
     diffuseColor = ocean(vWPos.xz, d, vec3(0.0, 1.0, 0.0), 0.0, 0.0, 0.0); diffuseColor.rgb *= uTint; oGlow *= uTint;`,
   });
   m.depthWrite = false;
+  return m;
+}
+
+/** Still water in a cave or a river: ripples, a lace of light and the colours of the lamps around it. */
+export function stillWater(color: string, alpha: number, day = false) {
+  const m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: alpha, depthWrite: false });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, worldU, oceanU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos; uniform sampler2D wWater; uniform float wTime;${LM_GLSL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec2 p = vWPos.xz, q = floor(p * 16.0) / 16.0; float t = wTime;
+  vec2 s = texture2D(wWater, q * 0.11 + vec2(t * 0.012, t * 0.007)).rg + texture2D(wWater, q.yx * 0.19 - vec2(t * 0.010, t * 0.015)).gr - 1.0;
+  float ca = min(texture2D(wWater, q * 0.21 + t * 0.010).b, texture2D(wWater, q * 0.17 - t * 0.012 + 0.4).b);
+  vec3 lamp = lampAt(p + s * 0.9 - vec2(0.0, 0.35)).rgb * wLMK;                       // lamps mirrored, broken by the ripples
+  diffuseColor.rgb *= 0.72 + 0.5 * (s.x + s.y) + lamp * 0.9;
+  diffuseColor.rgb += (lamp * 0.22 + ${day ? '0.10' : '0.015'}) * smoothstep(0.50, 0.85, ca) + (lamp * 0.7 + ${day ? '0.5' : '0.05'}) * smoothstep(0.33, 0.40, s.x) * 0.5;`);
+  };
+  m.customProgramCacheKey = () => 'still:' + day;
+  return m;
+}
+/** Lava: plates of dark crust that drift over a bright melt, in the pixels of the rest of the world. */
+export function lavaMaterial() {
+  const m = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, worldU, oceanU);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <fog_vertex>', '#include <fog_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform sampler2D wWater, wNoise; uniform float wTime;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec2 q = floor((vWPos.xz + vec2(0.0, vWPos.y)) * 16.0) / 16.0; float t = wTime;
+  vec2 w = (texture2D(wWater, q * 0.09 + t * 0.006).rg - 0.5) * 0.5;
+  float crack = texture2D(wWater, q * 0.27 + w * 0.5 + vec2(t * 0.012, t * 0.004)).b, heat = texture2D(wNoise, q * 0.075 + vec2(-t * 0.010, t * 0.006)).r;
+  float v = crack * 0.80 + smoothstep(0.25, 0.65, heat) * 0.72 + 0.06 * sin(t * 1.3 + heat * 20.0);
+  v = floor(v * 9.0 + 0.5) / 9.0;
+  diffuseColor.rgb = mix(vec3(0.30, 0.045, 0.014), vec3(1.15, 0.22, 0.02), smoothstep(0.18, 0.48, v)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(2.4, 1.05, 0.18), smoothstep(0.52, 1.05, v));`);
+  };
   return m;
 }

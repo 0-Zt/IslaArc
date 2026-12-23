@@ -8,11 +8,13 @@ import { plantIsland, clearTrees, tickTrees, tickLeaves, treeDrawCalls, trees } 
 import { placeRocks, tickRocks, rocks } from './world/rocks';
 import { tickParticles, puff } from './world/particles';
 import { updateWater, tickWater } from './world/water';
+import { islandLight } from './render/lightmap';
+import { worldU } from './render/shading';
 import { buildIslet, spawnRuins, clearRuins, tickRuins, prepareBrazier, fixBrazierModels, brasaSpot, checkReach, rebuildBrazier, lightFlame, center as ruinCenter, slots as ruinSlots, archTap, archTile } from './game/ruins';
 import { buildHit , startUpgrade, levelOf } from './game/buildings';
 import { openFlame, openSheet } from './ui/sheets';
 import { unlockAudio, setSound, sfx, tickAmbience } from './audio/sfx';
-import { nightK } from './render/daynight';
+import { lampK, nightK } from './render/daynight';
 import { tickDay, refreshDay, phaseName, minutesToNight, isNight, waitForNight, waitingNight } from './render/daynight';
 import { tickNeighbors, clearNeighbors, neighbors, greet, NEIGHBORS } from './game/neighbors';
 import { islandStage, STAGES } from './game/stage';
@@ -317,6 +319,7 @@ function frame(now: number) {
   tickSea(dt, T);
   tickCaveMouth(dt, T);
   tickCave(dt, T);
+  if (!caveActive()) { islandLight.use(); worldU.wLMK.value = lampK * (1 + 0.04 * Math.sin(T * 7)); worldU.wGlass.value = lampK; }
   tickTrader(dt, T);
   tickIslandLife(dt, T, controls.target, !!zoneId() || sailingActive());
   tickPointer(dt, T, sheetOpen());

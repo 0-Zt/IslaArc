@@ -226,7 +226,7 @@ export function tickLife(dt: number, T: number, lead: THREE.Vector3, lights: Lig
   // ---- darkness (redrawn every other frame)
   darkAcc += dt; if (darkAcc < 0.03) return; darkAcc = 0;
   const x = dark.getContext('2d')!, sx = DK / box.w, sz = DK / box.h;
-  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, DK, DK); x.fillStyle = 'rgba(22,16,28,0.86)'; x.fillRect(0, 0, DK, DK);
+  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, DK, DK); x.fillStyle = 'rgba(14,15,34,0.66)'; x.fillRect(0, 0, DK, DK);
   x.globalCompositeOperation = 'destination-out';
   // cells already explored stay faintly visible (the Depths: a map you draw by walking)
   if (memory) { x.fillStyle = 'rgba(0,0,0,0.5)'; for (const [wx, wz] of memory) x.fillRect((wx - 0.5 - box.x0) * sx, (wz - 0.5 + SHIFT - box.z0) * sz, sx + 0.5, sz + 0.5); }
