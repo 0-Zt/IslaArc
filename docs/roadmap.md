@@ -365,7 +365,7 @@ Capítulo 15. Tono pedido por Simon: tranquila, pero con algo interesante que in
 - **La ciudad duerme y se despierta por barrios:** cada figura tiene su casa; al recordar algo en su cama, sus ventanas y faroles pasan de azul a cálido. El orden es libre. Con las cinco se abre la torre.
 - **Cada casa pide a su dueño:** la caja de Arci, la enredadera de Musgo, las brasas de Brasa, el canal de Marea y la reja de Bruma. No hay peleas.
 - **Alguien con un farol** barre las calles y se aleja cuando te acercas (`src/game/keeper.ts`). Es el Guardián, que toca la campana en la torre.
-- **Para quien busca:** siete gatos de arcilla, tres cofres, cuatro textos y 22 objetos con su frase. Con los siete gatos, Migas se muda a la isla. Se cuentan en Diario → Hallazgos.
+- **Para quien busca:** siete gatos de arcilla, tres cofres, cuatro textos y 26 objetos con su frase. Con los siete gatos, Migas se muda a la isla. Se cuentan en Diario → Hallazgos.
 - **Volver es rápido:** desde la puerta del volcán se elige entre la cueva y la ciudad. Al anochecer su campana se oye en la isla.
 - **Arreglo:** las historias hacen fila; antes una nueva podía tapar la que se estaba leyendo.
 - Código: `src/world/citybuild.ts` (calles y casas, en bloques de 8 celdas para dibujar solo lo visible), `src/data/ciudad.json` (se genera con `pruebas/dibujar_ciudad.py`).
