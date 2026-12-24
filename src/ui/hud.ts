@@ -39,6 +39,8 @@ export const ICON: Record<ResKey, string> = {
 export const img = (k: ResKey) => `<img src="${ICON[k]}" alt="">`;
 /** Pixel icons for things that are not materials (tasks, achievements). */
 export const XICON: Record<string, string> = {
+  gato: mkIcon(['C...C..', 'CC.CC..', 'CKCKC..', 'CCPCC.C', '.LLL..C', '.CCCCC.', '.CC.CC.'], { C: '#d08a50', K: '#2a201c', P: '#c86a6a', L: '#f0d0a0' }),
+  campana: mkIcon(['...B...', '..YYY..', '..YYL..', '.YYYYL.', '.YYYYL.', 'YYYYYYL', '...B...'], { Y: '#dcae48', L: '#ffe08a', B: '#7a5a2a' }),
   obra: mkIcon(['.......', '.HHHH..', '.HHHHD.', '...W...', '...W...', '...W...'], { H: '#9aa3ad', D: '#6a737d', W: '#a8763a' }),
   adorno: mkIcon(['...P...', '..PYP..', '...P...', '.L.G.L.', '..LGL..', '...G...'], { P: '#e86a8a', Y: '#f2c14e', G: '#4ea33c', L: '#8ad96b' }),
   sendero: mkIcon(['.......', 'G.DD..G', 'G..DD.G', 'G...DDG', 'G..DD.G', 'G.DD..G'], { D: '#d8b880', G: '#6fb04a' }),

@@ -114,6 +114,7 @@ export function mouthTap() {
     return;
   }
   if (!S.inv.linterna) { emit('toast', 'Adentro está muy oscuro: primero inventa la linterna en el taller'); return; }
+  if (S.flags.ciudadVisitada) { emit('dondeBajar'); return; }
   enterCave();
 }
 const dist = (c: Crew, t: Tile) => { const h = tileOf(c); return h ? Math.abs(h.i - t.i) + Math.abs(h.j - t.j) : 999; };

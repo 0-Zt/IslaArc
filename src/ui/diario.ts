@@ -1,4 +1,4 @@
-import { RELICS, ARD_RELICS, SEL_RELICS } from '../game/cave';
+import { RELICS, ARD_RELICS, SEL_RELICS, CITY_CATS, catsFound } from '../game/cave';
 import { S } from '../game/state';
 import { CHAPTERS, GOALS, goalText, goalDone, currentChapter, stagesOf } from '../game/goals';
 import { LEVELS, ACHIEVEMENTS, TIER_NAMES, levelProgress, achProgress, boardSlots } from '../game/progress';
@@ -184,6 +184,11 @@ function mar() {
   }
   const vis = CLIMA.seen, saw = vis.filter(q => S.flags['vio_' + q.id]).length;
   h += `<div class="mtier"><b>Cielo y visitas</b><small>${saw}/${vis.length}${S.flags.cieloCompleto ? ' · completa' : ' · completarla da +6 ★'}</small></div><div class="mgrid">` + vis.map(q => { const c = S.flags['vio_' + q.id]; return `<div class="mcell${c ? ' got' : ''}"><img class="pix${c ? '' : ' sil'}" src="${XICON[q.id]}" alt=""><b>${c ? q.name : '???'}</b><small>${q.hint}</small></div>`; }).join('') + '</div>';
+  if (S.flags.ciudadVisitada) {
+    h += `<div class="mtier"><b>Gatos de la ciudad</b><small>${catsFound()}/${CITY_CATS.length}${S.flags.gatosTodos ? ' · completa' : ' · alguien se mudaría a la isla'}</small></div><div class="mgrid">`;
+    for (const q of CITY_CATS) { const c = S.ciudad?.f[0]?.opened.includes(q.at); h += `<div class="mcell${c ? ' got' : ''}"><img class="pix${c ? '' : ' sil'}" src="${XICON.gato}" alt=""><b>${c ? q.name : '???'}</b><small>${c ? 'Ciudad de arcilla' : 'En alguna calle o casa'}</small></div>`; }
+    h += '</div>';
+  }
   if (S.flags.cuevaEntro) {
     const got = RELICS.filter(r => S.cave?.relics?.includes(r.id));
     h += `<div class="mtier"><b>Reliquias de la cueva</b><small>${got.length}/${RELICS.length} · tras paredes huecas</small></div><div class="mgrid">`;

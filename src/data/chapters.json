@@ -822,9 +822,58 @@
     ]
   },
   {
-    "id": "origen",
+    "id": "ciudad",
     "title": "La ciudad de arcilla",
-    "desc": "Una ciudad encendida y vacía, hecha a la medida de las figuras. Alguien toca la campana.",
+    "desc": "Una ciudad entera hecha a la medida de las figuras. Está vacía, pero alguien la barre.",
+    "reward": {
+      "stars": 10,
+      "text": "La ciudad está despierta. Al anochecer, su campana se oye en la isla"
+    },
+    "stages": [
+      {
+        "name": "Las calles",
+        "n": 2
+      },
+      {
+        "name": "Las casas",
+        "n": 2
+      },
+      {
+        "name": "La torre",
+        "n": 2
+      }
+    ],
+    "goals": [
+      {
+        "id": "ciBajar",
+        "text": "Baja a la ciudad por el mirador"
+      },
+      {
+        "id": "ciMesa",
+        "text": "Encuentra la mesa puesta en la plaza"
+      },
+      {
+        "id": "ciDos",
+        "text": "Despierta dos casas: cada figura tiene la suya"
+      },
+      {
+        "id": "ciTodas",
+        "text": "Despierta las cinco casas"
+      },
+      {
+        "id": "ciTorre",
+        "text": "Entra a la torre de la campana"
+      },
+      {
+        "id": "ciGuardian",
+        "text": "Descubre quién toca la campana"
+      }
+    ]
+  },
+  {
+    "id": "origen",
+    "title": "El horno del mundo",
+    "desc": "Debajo de la torre respira un horno casi frío. El Guardián ya no recuerda a quién espera.",
     "locked": true,
     "goals": []
   }

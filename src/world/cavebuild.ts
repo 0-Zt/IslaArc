@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { shoreMap, zoneSea, stillWater, lavaMaterial } from './ocean';
+import { CityMaker, type CityDef, type CityView } from './citybuild';
 import { lighthouse } from '../assets/faro';
 import { meshVoxels } from '../assets/voxmesh';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -18,6 +19,7 @@ export const ARD_X = 600, ARD_Z = 320;       // the burning island (v0.20)
 export const SEL_X = 300, SEL_Z = 640;       // the tangled jungle (v0.21)
 export const HON_X = 600, HON_Z = 640;       // the Depths (v0.22)
 export const BAR_X = 300, BAR_Z = 960;       // the ship without lights (v0.27)
+export const CIU_X = 600, CIU_Z = 960;       // the city of clay (v0.30)
 
 /* grass that sways in the wind: a Lambert material whose vertices lean more the higher they are */
 export const SWAY = { uniforms: { uTime: { value: 0 } } };
@@ -104,10 +106,11 @@ export interface FloorView {
   bigRock: THREE.Group | null; alfDoor: { hands: THREE.Mesh[]; fifth: THREE.Mesh; seam: THREE.Mesh; leaves: THREE.Group[]; beyond: THREE.Mesh } | null;
   voice: THREE.Group | null; fog: THREE.Mesh[]; bell: THREE.Group | null;   // the ship and the lookout (v0.27)
   marks: Map<string, { glow: THREE.Mesh; who: string }>;
+  city: CityView | null;                                                       // the city of clay (v0.30)
 }
 /** Extra things a floor may need to know: how deep it is (the Depths tint the rock), and which
     figure each hand of the sealed door belongs to. */
-export interface FloorOpts { deep?: number; marks?: Record<string, string> }
+export interface FloorOpts { city?: CityDef; deep?: number; marks?: Record<string, string> }
 const MARK_COL: Record<string, string> = { arci: '#e0a070', musgo: '#8ad96b', brasa: '#ff8a40', marea: '#6ab8f0' };
 
 const isWall = (c: string | undefined) => !c || c === '#';
@@ -117,7 +120,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   const at = (x: number, z: number) => (map[z] && map[z][x]) || (theme === 'isla' || theme === 'volcan' || theme === 'selva' ? 'w' : '#');
   const root = new THREE.Group(); root.position.set(ox, 0, oz);
   const isla = theme === 'isla', torre = theme === 'torre', volcan = theme === 'volcan', selva = theme === 'selva', outdoor = isla || volcan || selva;
-  const v: FloorView = { voice: null, fog: [], bell: null, root, boulders: new Map(), braziers: new Map(), statues: new Map(), doors: new Map(), gates: new Map(), plates: new Map(), crystals: new Map(), veins: new Map(), chests: new Map(), rubble: new Map(), pits: new Map(), lava: new Map(), altar: null, shell: null, golem: null, embers: [], lavaLights: [], cracked: new Map(), relic: null, vines: new Map(), ferns: new Map(), chasms: new Map(), obsidian: new Map(), gift: null, pieces: new Map(), lamp: null, flows: new Map(), geysers: new Map(), chimneys: new Map(), forge: null, foes: new Map(), springs: [], crater: null, buds: new Map(), plants: new Map(), heart: null, bigRock: null, alfDoor: null, marks: new Map() };
+  const v: FloorView = { city: null, voice: null, fog: [], bell: null, root, boulders: new Map(), braziers: new Map(), statues: new Map(), doors: new Map(), gates: new Map(), plates: new Map(), crystals: new Map(), veins: new Map(), chests: new Map(), rubble: new Map(), pits: new Map(), lava: new Map(), altar: null, shell: null, golem: null, embers: [], lavaLights: [], cracked: new Map(), relic: null, vines: new Map(), ferns: new Map(), chasms: new Map(), obsidian: new Map(), gift: null, pieces: new Map(), lamp: null, flows: new Map(), geysers: new Map(), chimneys: new Map(), forge: null, foes: new Map(), springs: [], crater: null, buds: new Map(), plants: new Map(), heart: null, bigRock: null, alfDoor: null, marks: new Map() };
   
   const barco = theme === 'barco', mirador = theme === 'mirador';
   const S = P(); const glowParts: Record<string, L> = {};
@@ -164,10 +167,12 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     while (q.length) { const [x, z] = q.shift()!; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = `${x + a},${z + b}`; if (!sea.has(k) && at(x + a, z + b) === 'w' && x + a >= 0 && z + b >= 0 && x + a < W && z + b < Hh) { sea.add(k); q.push([x + a, z + b]); } } }
     for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) if (at(x, z) === 'w' && !sea.has(`${x},${z}`)) { spring.add(`${x},${z}`); v.springs.push([x, z]); }
   }
+  const city = theme === 'ciudad' && opts.city ? new CityMaker(at, opts.city, W, Hh) : null;
   const springGeo: THREE.BufferGeometry[] = [], poolGeo: THREE.BufferGeometry[] = [];
   for (let z = 0; z < Hh; z++) for (let x = 0; x < W; x++) {
     const c = at(x, z), cx = x + 0.5, cz = z + 0.5;
     if (barco) { shipCell(S, at, x, z, cx, cz); continue; }
+    if (city && city.cell(x, z)) continue;
     if (mirador && (c === '|' || c === '$')) { lookoutRail(S, x, cx, cz, c === '$'); continue; }
     if (mirador && z === 0) continue;   // open air: the city is below
     if (selva) {
@@ -454,6 +459,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
   }
   if (barco) shipBody(S, root, v, W, Hh);
   if (mirador) cityBelow(root, v, W);
+  if (city) v.city = city.finish(root, v);
   if (volcan && Hh > 12) volcanoBackdrop(S, addGlow, box, W, v, ox, oz);
   merge(S, root);
   for (const [k, list] of Object.entries(glowParts)) { const m = new THREE.Mesh(mergeGeometries(list), (GLOW as any)[k]); root.add(m); }
@@ -468,7 +474,7 @@ export function buildFloor(map: string[], dirs: Record<string, string>, decor: {
     const G = new THREE.Group(); G.position.set(cx, 0, cz);
     const pp = P();
     switch (c) {
-      case 'B': if (barco) { crate(pp, 0, 0.36, 0, 0.8); merge(pp, G); root.add(G); v.boulders.set(key, G); break; } else {
+      case 'B': if (barco || city) { crate(pp, 0, 0.36, 0, 0.8); merge(pp, G); root.add(G); v.boulders.set(key, G); break; } else {
         vbox(pp.stone, 0, 0.36, 0, 0.78, 0.66, 0.78, '#7a6a5c'); vbox(pp.stone, 0, 0.36, 0, 0.9, 0.5, 0.6, '#72645a'); vbox(pp.stone, 0, 0.36, 0, 0.6, 0.5, 0.9, '#6e6056');
         vbox(pp.stone, 0, 0.72, 0, 0.5, 0.12, 0.5, '#8a7a6a'); vbox(pp.stone, 0.18, 0.5, 0.36, 0.2, 0.08, 0.04, '#4a3f36');
         merge(pp, G); root.add(G); v.boulders.set(key, G); break;
@@ -905,7 +911,7 @@ function volcanoBackdrop(S: Record<string, L>, addGlow: (k: keyof typeof GLOW, g
 
 /** A golem in parts (hips, torso, head, two arms) that can sleep, stand, fight and kneel. The volcano's
     guardian is dark clay with ember cracks; the jungle's is wood and moss with flowers on its shoulders. */
-function golemModel(G: THREE.Group, c: { base: string; body: string; light: string; dark: string; crack: THREE.Material; moss?: boolean }): Golem {
+export function golemModel(G: THREE.Group, c: { base: string; body: string; light: string; dark: string; crack: THREE.Material; moss?: boolean }): Golem {
   G.scale.setScalar(1.25);
   const base = P(); vbox(base.brick, 0, 0.2, 0, 0.86, 0.4, 0.7, c.base); vbox(base.brick, -0.24, 0.1, 0.12, 0.3, 0.2, 0.5, c.dark); vbox(base.brick, 0.24, 0.1, 0.12, 0.3, 0.2, 0.5, c.dark); merge(base, G);
   const torso = new THREE.Group(); torso.position.y = 0.4; G.add(torso);

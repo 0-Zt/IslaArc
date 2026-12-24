@@ -22,7 +22,7 @@ import { runeSVG } from '../assets/ruins';
 import { LORE_TEXT } from '../game/beach';
 import { STORY, startFishing } from '../game/fishing';
 import { startSailing, hasRaft } from '../game/raft';
-import { enterZone } from '../game/cave';
+import { enterZone, housesAwake } from '../game/cave';
 import { shipCalls } from '../game/visits';
 import { waitForNight, waitingNight, isNight } from '../render/daynight';
 import { offers, trade, traderHere } from '../game/trader';
@@ -33,7 +33,7 @@ import type { Tile } from '../world/island';
 
 /* Bottom sheets: build menu, workshop, furnace, settings and the ending. */
 
-type SheetType = 'bolsa' | 'respaldo' | 'build' | 'casa' | 'prod' | 'taller' | 'almacen' | 'historia' | 'muelle' | 'menu' | 'gfx' | 'expandir' | 'plantar' | 'ruina' | 'puzzle' | 'diario' | 'mensaje' | 'fin' | 'puesto';
+type SheetType = 'bolsa' | 'respaldo' | 'build' | 'casa' | 'prod' | 'taller' | 'almacen' | 'historia' | 'muelle' | 'menu' | 'gfx' | 'expandir' | 'plantar' | 'ruina' | 'puzzle' | 'diario' | 'mensaje' | 'fin' | 'puesto' | 'bajada';
 let type: SheetType | null = null, arg: Building | null = null, cell: [number, number] | null = null, confirmReset = false, sig = '';
 let centreTile: () => Tile | null = () => null;
 let onReset: () => void = () => {}, onPersist: () => void = () => {}, onLoaded: () => void = () => {};
@@ -262,10 +262,13 @@ function render() {
       + '<button class="btn main" data-act="close" style="width:100%">Seguir</button>';
   } else if (type === 'diario') {
     h += diarioHTML();
+  } else if (type === 'bajada') {
+    const row = (img: string, t: string, d: string, act: string) => `<div class="row"><div class="thumb"><img class="pix" src="${(XICON as any)[img]}" alt=""></div><div class="info"><b>${t}</b><small>${d}</small></div><button class="btn main" data-act="${act}">Bajar</button></div>`;
+    h += '<h2>La puerta del volcán</h2><p>Las figuras ya conocen el camino. ¿Hasta dónde bajan?</p>' + row('campana', 'La ciudad de arcilla', S.flags.guardianVisto ? 'Las luces están encendidas.' : `Barrios despiertos: ${housesAwake()} de 5`, 'irCiudad') + row('reliquia', 'La cueva', 'Desde el primer piso, con la linterna.', 'irCueva');
   } else if (type === 'fin') {
     const m = Math.max(1, Math.round(S.time / 60));
-    h += `<h2>La ciudad de arcilla</h2><p>De la primera rama a la puerta abierta en ${m < 120 ? `unos ${m} minutos` : `unas ${Math.round(m / 60)} horas`}. Las figuras eran cuatro y ahora son cinco.</p>`
-      + '<p>Aquí termina esta versión. En la próxima se baja a la ciudad. Mientras tanto, Bruma trabaja de noche, y en las Profundidades hay rejas y puentes que solo ella puede pasar.</p>'
+    h += `<h2>La ciudad de arcilla</h2><p>De la primera rama a la torre de la campana en ${m < 120 ? `unos ${m} minutos` : `unas ${Math.round(m / 60)} horas`}. La ciudad estaba hecha para ellas.</p>`
+      + '<p>Aquí termina esta versión. En la próxima, el Guardián y el horno que hay debajo de la torre. Mientras tanto, en las calles quedan gatos escondidos, cofres y cosas para leer. Desde la puerta del volcán ahora se baja directo.</p>'
       + '<button class="btn main" data-act="close" style="width:100%">Seguir jugando</button>';
   }
   $('sheet').innerHTML = h;
@@ -312,6 +315,8 @@ export function initSheetEvents() {
     if (b.dataset.invent && arg) { const r = startInvention(b.dataset.invent, arg.jobs); if (r) toast(r); render(); return; }
     if (b.dataset.act === 'fish' && arg) { const m = arg; closeSheet(); const r = startFishing(m); if (r) toast(r); return; }
     if (b.dataset.act === 'niebla') { closeSheet(); waitForNight(); return; }
+    if (b.dataset.act === 'irCiudad') { closeSheet(); enterZone('ciudad'); return; }
+    if (b.dataset.act === 'irCueva') { closeSheet(); enterZone('cueva'); return; }
     if (b.dataset.act === 'faro') { closeSheet(); enterZone('faro'); return; }
     if (b.dataset.act === 'selva') { closeSheet(); enterZone('selva'); return; }
     if (b.dataset.act === 'sail' && arg) { const m = arg; closeSheet(); const r = startSailing(m); if (r) toast(r); return; }
@@ -365,6 +370,7 @@ export function initSheetEvents() {
     $('gTiltOut').textContent = el.value;
     setGfx({ tilt: Number(el.value) / 100 });
   });
+  on('dondeBajar', () => openSheet('bajada'));
   on('finished', () => setTimeout(() => openSheet('fin'), 900));
   on('openBag', () => openSheet('bolsa'));
   $('sheet').addEventListener('change', e => { const el = e.target as HTMLInputElement; if (el.id === 'vFx') sfx('pop'); });

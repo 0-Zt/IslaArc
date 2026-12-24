@@ -358,6 +358,18 @@ Regla de esta versión: que se vea mejor sin pedirle más al celular.
 - **Cuevas:** cada cristal, hongo y río de lava ilumina con su color y las paredes tapan la luz. La oscuridad es menos negra. Se quitaron las 5 luces en tiempo real; queda solo la linterna del equipo.
 - **Lava** con placas de costra que se mueven, y **pozas, ríos y termas** con ondas que reflejan las luces cercanas.
 
+## La ciudad de arcilla (v0.30)
+
+Capítulo 15. Tono pedido por Simon: tranquila, pero con algo interesante que invite a explorar.
+
+- **La ciudad duerme y se despierta por barrios:** cada figura tiene su casa; al recordar algo en su cama, sus ventanas y faroles pasan de azul a cálido. El orden es libre. Con las cinco se abre la torre.
+- **Cada casa pide a su dueño:** la caja de Arci, la enredadera de Musgo, las brasas de Brasa, el canal de Marea y la reja de Bruma. No hay peleas.
+- **Alguien con un farol** barre las calles y se aleja cuando te acercas (`src/game/keeper.ts`). Es el Guardián, que toca la campana en la torre.
+- **Para quien busca:** siete gatos de arcilla, tres cofres, cuatro textos y 22 objetos con su frase. Con los siete gatos, Migas se muda a la isla. Se cuentan en Diario → Hallazgos.
+- **Volver es rápido:** desde la puerta del volcán se elige entre la cueva y la ciudad. Al anochecer su campana se oye en la isla.
+- **Arreglo:** las historias hacen fila; antes una nueva podía tapar la que se estaba leyendo.
+- Código: `src/world/citybuild.ts` (calles y casas, en bloques de 8 celdas para dibujar solo lo visible), `src/data/ciudad.json` (se genera con `pruebas/dibujar_ciudad.py`).
+
 ## Pendiente
 
 - **Senderos que aparecen solos** donde las figuras caminan mucho: quedó fuera de la v0.25 para no cambiar el terreno del jugador sin pedírselo.
@@ -365,7 +377,7 @@ Regla de esta versión: que se vea mejor sin pedirle más al celular.
 - **Linde del bosque:** postes fabricables para agrandar o achicar una zona de bosque.
 - **Volver a pasto:** semillas de pasto para deshacer un sendero.
 - **Hierba alta en la isla principal** y revisar la dificultad del gólem.
-- **Siguiente:** capítulo 15, La ciudad de arcilla (v0.30), y capítulo 16, El horno del mundo, con el final (v0.31). La historia aprobada está en docs/vision.md.
+- **Siguiente:** capítulo 16, El horno del mundo, con el final (v0.31). La historia aprobada está en docs/vision.md.
 
 ## Decisiones tomadas
 

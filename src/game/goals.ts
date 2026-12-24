@@ -145,6 +145,12 @@ const CHECK: Record<string, () => boolean> = {
   bruCocer: () => S.crew.includes('bruma'),
   bruMano: () => !!S.flags.quintaMano,
   bruCiudad: () => !!S.flags.ciudadVista,
+  ciBajar: () => !!S.flags.ciudadVisitada,
+  ciMesa: () => !!S.flags.mesaPuesta,
+  ciDos: () => (S.ciudad?.f[0]?.lit.length || 0) >= 2,
+  ciTodas: () => (S.ciudad?.f[0]?.lit.length || 0) >= 5,
+  ciTorre: () => !!S.flags.torreVista,
+  ciGuardian: () => !!S.flags.guardianVisto,
 };
 /** Guardians of the second cave floor already looking at the altar. */
 const statuesRight = () => { const f = S.cave?.f[1]; return f ? (CAVE.floors[1].statues || []).filter(s => f.dirs[`${s.x},${s.z}`] === s.want).length : 0; };

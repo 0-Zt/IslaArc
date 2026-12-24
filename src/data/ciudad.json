@@ -1,0 +1,348 @@
+{
+ "floors": [
+  {
+   "name": "La ciudad de arcilla",
+   "theme": "ciudad",
+   "door": "barrios",
+   "intro": "",
+   "map": [
+    "#################################",
+    "###############.>.###############",
+    "###############...###############",
+    "################D################",
+    "########%%%%%%%...%%%%%%%########",
+    "########%.y.z.%...%z.L.K%########",
+    "#%%%%%%%%.....%/..%.....%%%%%%%%#",
+    "#%y...z%%.....r.....z.z.%%z..y.%#",
+    "#%.....%%z....%...%.....%%.....%#",
+    "#%%%V%%%%v...z%...%.z.zv%%bbbbb%#",
+    "#%.h.h.%%%%%%%%../%%%%%%%%.....%#",
+    "#%zhh..%#######...#######%....z%#",
+    "#%....z%###/........./###%z....%#",
+    "#%%%.%%%###.L.......z.###%%%.%%%#",
+    "##L....../.....+++...../......v##",
+    "##.............+++.............##",
+    "##v.../........+++........./..L##",
+    "##..#######...........#######..##",
+    "##..#######.z..eee..z.#######..##",
+    "##..#######/........./#######..##",
+    "##..###########...###########..##",
+    "##..##%%%%%%%%%...%%%%%%%%%##..##",
+    "##./##%y.z%.z.%../%.z.w.z.%##/.##",
+    "##..##%...%...%...%...w..y%##..##",
+    "##..##%z..B...........w...%##..##",
+    "##..##%...%...%...%...w...%##..##",
+    "##..##%K..%.z.%/..%.z.w.Kv%##..##",
+    "##..##%%%%%%%%%...%%%%%%%%%##..##",
+    "##v.....z...............z.....v##",
+    "################S################",
+    "#################################"
+   ],
+   "decor": {
+    "mushrooms": [],
+    "stalagmites": []
+   },
+   "lore": "",
+   "chest": {
+    "gives": {
+     "cobre": 3
+    },
+    "stars": 1
+   },
+   "rooms": [
+    {
+     "who": "musgo",
+     "r": [
+      1,
+      6,
+      7,
+      13
+     ],
+     "name": "La casa de Musgo"
+    },
+    {
+     "who": "brasa",
+     "r": [
+      25,
+      6,
+      31,
+      13
+     ],
+     "name": "La casa de Brasa"
+    },
+    {
+     "who": "bruma",
+     "r": [
+      8,
+      4,
+      14,
+      10
+     ],
+     "name": "La casa de Bruma"
+    },
+    {
+     "who": "",
+     "r": [
+      18,
+      4,
+      24,
+      10
+     ],
+     "name": "La escuela"
+    },
+    {
+     "who": "arci",
+     "r": [
+      6,
+      21,
+      14,
+      27
+     ],
+     "name": "La casa de Arci"
+    },
+    {
+     "who": "marea",
+     "r": [
+      18,
+      21,
+      26,
+      27
+     ],
+     "name": "La casa de Marea"
+    }
+   ],
+   "beds": {
+    "7,22": "arci",
+    "2,7": "musgo",
+    "29,7": "brasa",
+    "25,23": "marea",
+    "10,5": "bruma"
+   },
+   "looks": {
+    "9,22": "Un banco de carpintero. Las herramientas son chiquitas: calzan justo en la mano de Arci.",
+    "7,24": "Un perchero con cinco ganchos, todos a la misma altura.",
+    "12,22": "Una repisa con tazas de arcilla. Hay cinco. Una tiene una rama pintada, otra una ola.",
+    "12,26": "Una silla coja, arreglada con cuidado por alguien de manos muy grandes.",
+    "6,7": "Maceteros vacíos con letreros: «para lo que él quiera plantar».",
+    "2,11": "Una regadera con el asa gastada. Está llena, y el agua está limpia.",
+    "6,12": "Un banquito para alcanzar las plantas de arriba.",
+    "26,7": "Una pila de leña cortada en trozos muy cortos, para brazos cortos.",
+    "26,12": "Un guante de horno. Le sobra: Brasa nunca se ha quemado.",
+    "30,11": "Una ventana pintada en la pared, con un sol. Aquí abajo no hay sol.",
+    "20,22": "Una red de pesca doblada. Nunca se usó: todavía tiene la etiqueta.",
+    "20,26": "Una bañera. O un bote. No queda claro.",
+    "24,22": "Un frasco con agua de mar. La marea de adentro sube y baja sola.",
+    "12,5": "Un espejo. Cuando Bruma se mira, tarda un segundo en aparecer.",
+    "9,8": "Un farol apagado con una nota: «por si le da miedo la oscuridad».",
+    "13,9": "Una silla frente a la puerta. Alguien se sentó aquí a esperar muchas noches.",
+    "20,7": "Un pupitre. Alguien talló una carita sonriente en la madera.",
+    "22,7": "Un pupitre con cinco lápices de carbón, bien afilados.",
+    "20,9": "Un cuaderno abierto: la misma mano dibujada treinta veces, cada vez mejor.",
+    "22,9": "Un pupitre. Debajo hay migas frescas.",
+    "19,5": "Un globo terráqueo de arcilla. La isla está marcada con una estrella.",
+    "20,13": "Un puesto de pan. Los panes son de arcilla… menos uno.",
+    "12,18": "Una carretilla llena de ladrillos nuevos. Alguien todavía hace reparaciones.",
+    "20,18": "Un tablón con un solo aviso: «Si llegan, toquen la campana».",
+    "8,28": "Baldes y una escoba. Las calles están barridas de hoy.",
+    "24,28": "Una pila de platos lavados. El de arriba todavía gotea."
+   },
+   "props": {
+    "9,22": "banco",
+    "7,24": "perchero",
+    "12,22": "repisa",
+    "12,26": "silla",
+    "6,7": "macetas",
+    "2,11": "regadera",
+    "6,12": "silla",
+    "26,7": "lena",
+    "26,12": "banco",
+    "30,11": "ventana",
+    "20,22": "red",
+    "20,26": "tina",
+    "24,22": "frasco",
+    "12,5": "espejo",
+    "9,8": "farol",
+    "13,9": "silla",
+    "20,7": "pupitre",
+    "22,7": "pupitre",
+    "20,9": "pupitre",
+    "22,9": "pupitre",
+    "19,5": "globo",
+    "20,13": "pan",
+    "12,18": "carretilla",
+    "20,18": "tablon",
+    "8,28": "baldes",
+    "24,28": "platos"
+   },
+   "loreAt": {
+    "12,13": {
+     "title": "Placa de la fuente",
+     "text": "«Ciudad de Arcilla. Se empezó por la mesa.\n\nLos planos dicen: puertas bajas, escalones cortos, camas de este largo. —»\n\nAl final hay una línea marcada en la piedra. Mide exactamente lo que mide Arci."
+    },
+    "30,16": {
+     "title": "El muro de las manos",
+     "text": "Diecisiete huellas de manos grandes, cada una con un nombre debajo.\n\nLas últimas están más abajo que las primeras, como si quien las puso ya no pudiera levantar bien los brazos.\n\nQueda un espacio en blanco."
+    },
+    "2,14": {
+     "title": "El libro de la puerta",
+     "text": "Un registro de visitas. Todas las páginas dicen lo mismo, con la misma letra:\n\n«Hoy no llegó nadie. Barrí. Calenté la sopa. Toqué la campana.»\n\nHay miles de páginas. La última es de hoy."
+    },
+    "21,5": {
+     "title": "El pizarrón",
+     "text": "«LECCIÓN 1: cómo se hace una mano.\nLECCIÓN 2: cómo se saluda con ella.\nLECCIÓN 3: cómo se suelta.»\n\nLa lección 3 está subrayada dos veces."
+    }
+   },
+   "chestAt": {
+    "7,26": {
+     "gives": {
+      "arcilla": 4,
+      "lingote": 6,
+      "tablas": 10
+     },
+     "stars": 2
+    },
+    "24,26": {
+     "gives": {
+      "cobre": 6,
+      "cuarzo": 6,
+      "algas": 8
+     },
+     "stars": 2
+    },
+    "23,5": {
+     "gives": {
+      "vidrio": 8,
+      "arcilla": 3,
+      "cuarzo": 4
+     },
+     "stars": 2
+    }
+   },
+   "cats": [
+    {
+     "at": "2,28",
+     "name": "Migas",
+     "text": "Duerme hecha un ovillo sobre una reja tibia. Abre un ojo y lo vuelve a cerrar."
+    },
+    {
+     "at": "30,28",
+     "name": "Teja",
+     "text": "Color teja, claro. Te muestra la panza y muerde en cuanto la tocas."
+    },
+    {
+     "at": "30,14",
+     "name": "Barro",
+     "text": "Tiene una huella de dedo en el lomo. Alguien lo acarició antes de cocerlo."
+    },
+    {
+     "at": "2,16",
+     "name": "Sombra",
+     "text": "Te venía siguiendo desde la plaza. Ahora hace como que no."
+    },
+    {
+     "at": "23,9",
+     "name": "Tiza",
+     "text": "Vive en la escuela. Tiene polvo blanco hasta en los bigotes."
+    },
+    {
+     "at": "9,9",
+     "name": "Nube",
+     "text": "Pasa entre los barrotes igual que Bruma. Se miran largo rato, sin decir nada."
+    },
+    {
+     "at": "25,26",
+     "name": "Charco",
+     "text": "El único gato al que le gusta el agua. Marea ya lo adoptó."
+    }
+   ]
+  },
+  {
+   "name": "La torre",
+   "theme": "ciudad",
+   "door": "",
+   "intro": "",
+   "map": [
+    "###########",
+    "####%%%####",
+    "###%.@.%###",
+    "##%.....%##",
+    "##%/...z%##",
+    "##%.....%##",
+    "###%...%###",
+    "####%S%####",
+    "###########"
+   ],
+   "decor": {
+    "mushrooms": [],
+    "stalagmites": []
+   },
+   "lore": "",
+   "chest": {
+    "gives": {},
+    "stars": 0
+   },
+   "rooms": [
+    {
+     "who": "",
+     "r": [
+      2,
+      1,
+      8,
+      7
+     ]
+    }
+   ],
+   "beds": {},
+   "props": {
+    "7,4": "sillas"
+   },
+   "looks": {
+    "7,4": "Una silla enorme, y al lado cinco sillas chicas. Las chicas no tienen polvo."
+   },
+   "loreAt": {},
+   "cats": []
+  }
+ ],
+ "story": {
+  "ciudadHola": {
+   "title": "Las calles",
+   "text": "De cerca, las ventanas no alumbran: guardan una luz azul y quieta, como la de un sueño.\n\nLos escalones son bajos. Los picaportes quedan justo a la altura de la mano. Nadie tiene que ponerse en puntas de pie.\n\n«Está barrido», dice Musgo.\n\nY es cierto. No hay ni una hoja en el suelo."
+  },
+  "mesaPuesta": {
+   "title": "La mesa puesta",
+   "text": "Una mesa larga, baja, con cinco platos y cinco cucharas.\n\nEn el medio hay una olla. Marea levanta la tapa y sale vapor.\n\nLa sopa está tibia.\n\nNadie dice nada, pero todos miran las ventanas."
+  },
+  "rec_arci": {
+   "title": "La casa de Arci",
+   "text": "En el marco de la puerta hay rayitas talladas, una sobre otra, cada una con una fecha. Es la altura de alguien que todavía no existía: «así de alto», «no, un poco más», «así».\n\nArci se para contra el marco. La última rayita le llega justo a la cabeza.\n\nEn la cama hay un martillo envuelto en un paño. El mango ya tiene la forma de su mano.\n\n«Me estaban esperando», dice."
+  },
+  "rec_musgo": {
+   "title": "La casa de Musgo",
+   "text": "Junto a la cama hay un macetero con tierra negra y un papel: «No sabemos qué flores le van a gustar. Que elija él».\n\nMusgo mete un dedo en la tierra. Está húmeda. Alguien la regó hoy.\n\nSe saca una semilla de la cabeza, la planta y se sienta a mirar. No tiene apuro."
+  },
+  "rec_brasa": {
+   "title": "La casa de Brasa",
+   "text": "La cama tiene tres frazadas gruesas. Encima, una nota: «Ya sabemos que es de fuego. Es por si acaso».\n\nBrasa lee la nota dos veces. Después se acuesta, se tapa hasta la nariz y no dice nada por un rato.\n\nLas frazadas no se queman. Las hicieron con cuidado."
+  },
+  "rec_marea": {
+   "title": "La casa de Marea",
+   "text": "La ventana de su pieza no da a la calle: da a un canal que baja directo al mar. Si uno se queda callado, se oye.\n\nEn la repisa hay conchas ordenadas de chica a grande, con un espacio vacío entre cada una.\n\n«Para las que yo encuentre», dice Marea.\n\nSaca una del bolsillo. Calza."
+  },
+  "rec_bruma": {
+   "title": "La casa de Bruma",
+   "text": "Todas las camas tienen un nombre tallado. Esta tiene la madera lisa, y al lado, las herramientas para tallarlo.\n\nDebajo de la almohada hay una hoja doblada: «La última la vamos a hacer con calma. Que nos salga la mejor. Hay tiempo».\n\nBruma pasa la mano por la madera lisa. Arci le alcanza el cuchillo.\n\nEntre los cinco, le tallan el nombre."
+  },
+  "barrios": {
+   "title": "La ciudad despierta",
+   "text": "Con la última casa, la luz corre por las calles de un farol al otro. Las ventanas dejan de ser azules.\n\nAhora se entiende. No es una ciudad abandonada. Es una ciudad sin estrenar.\n\nArriba, en la torre, la campana suena. Y esta vez no suena una vez: suena cinco."
+  },
+  "guardianHola": {
+   "title": "El que toca la campana",
+   "text": "Es más alto que una puerta. Está hecho de la misma arcilla que ustedes, pero vieja, llena de grietas rellenas con cuidado. En el pecho tiene un hueco redondo, negro, donde alguna vez hubo fuego.\n\nTira de la cuerda. La campana suena. Cuenta con los dedos: uno, dos, tres, cuatro, cinco.\n\n«Hoy tampoco llegó nadie», dice.\n\nArci le toca la mano. El Guardián mira sin ver y vuelve a barrer.\n\nDebajo de la torre algo respira, muy despacio. Es un horno. El más grande de todos. Está casi frío."
+  },
+  "gatosTodos": {
+   "title": "Siete gatos",
+   "text": "Los siete gatos se sientan en el borde de la fuente y miran hacia el mismo lado.\n\nEn la base de la fuente, donde nadie se fijaría, dice: «Los gatos no estaban en los planos. Llegaron solos y se quedaron. Nos pareció buena señal».\n\nMigas se levanta, se estira y los mira. Parece que quiere conocer la isla."
+  }
+ }
+}

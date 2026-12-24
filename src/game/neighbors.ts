@@ -11,6 +11,7 @@ import { itemAt, collectAt } from './beach';
 import { traderHere } from './trader';
 import { sfx } from '../audio/sfx';
 import { nightK } from '../render/daynight';
+import { catModel } from '../world/citybuild';
 import { S, gain, isFull, type ResKey } from './state';
 
 /* Neighbours with a trade (v0.25): small clay animals that come to live on the island when it has
@@ -21,7 +22,7 @@ import { S, gain, isFull, type ResKey } from './state';
    - The guardian crab arrives with the second level of the pier: it opens the crates the sea leaves
      and calls out when there is a bottle or the trading boat. */
 
-export type NeighborId = 'hormiga' | 'cangrejo';
+export type NeighborId = 'hormiga' | 'cangrejo' | 'gato';
 export interface NeighborDef { id: NeighborId; name: string; trade: string; how: string; hello: string; color: string; ready: () => boolean; lines: string[] }
 const posts = () => buildings.filter(b => isDone(b) && (buildingDef(b.type) as any).makes);
 const store = () => buildings.find(b => b.type === 'almacen' && (isDone(b) || b.up > 0));
@@ -29,11 +30,12 @@ const pier = () => buildings.find(b => b.type === 'muelle' && (isDone(b) || b.up
 export const NEIGHBORS: NeighborDef[] = [
   { id: 'hormiga', name: 'Tuca, la hormiga cargadora', trade: 'Recorre los puestos y lleva al almacén lo que quedó en el suelo: 3 materiales más por viaje.', how: 'Llega cuando la isla tiene almacén y tres puestos de ayudantes.', hello: 'Vio tanta carga suelta que se quedó.', color: '#a8482e', ready: () => posts().length >= 3 && !!store(), lines: ['¡Permiso, permiso!', 'Yo llevo eso.', 'Uno más y descanso. O dos.', 'Pesa. Me gusta.'] },
   { id: 'cangrejo', name: 'Pinza, el cangrejo guardián', trade: 'Cuida la playa: abre las cajas que deja el mar y avisa si hay una botella o si llegó el barco de Tito.', how: 'Llega cuando el muelle tiene su segundo nivel, con la balsa.', hello: 'Un muelle así necesita guardián, dice.', color: '#e0683c', ready: () => levelOf('muelle') >= 2, lines: ['¡Alto! Ah, eres tú.', 'Todo en orden por la orilla.', 'De lado se piensa mejor.', 'Hoy no pasó ninguna gaviota.'] },
+  { id: 'gato', name: 'Migas, la gata de la ciudad', trade: 'Se pasea, duerme al sol y a veces deja un regalo: algo que encontró por ahí.', how: 'Llega cuando se encuentran los siete gatos de la ciudad de arcilla.', hello: 'Subió sola desde la ciudad. Nadie la invitó, dice, pero tampoco nadie la echó.', color: '#c8945c', ready: () => !!S.flags.gatosTodos, lines: ['Miau.', 'Prrr…', '(te ignora con cariño)', 'Miau. Miau.', '(mira un punto fijo en el aire)'] },
 ];
 export const livesHere = (id: NeighborId) => !!S.flags['vecino_' + id];
 
 /* ---------- models ---------- */
-interface Body { root: THREE.Group; legs: THREE.Object3D[]; load?: THREE.Mesh; claws?: THREE.Object3D[] }
+interface Body { root: THREE.Group; tail?: THREE.Object3D; legs: THREE.Object3D[]; load?: THREE.Mesh; claws?: THREE.Object3D[] }
 const V = (L: THREE.BufferGeometry[]) => { const g = new THREE.Group(); for (const m of blockMeshes({ clay: L })) g.add(m); return g; };
 function ant(): Body {
   const root = new THREE.Group(), L: THREE.BufferGeometry[] = [], c = '#a8482e', d = '#8a3822';
@@ -63,13 +65,15 @@ function crab(): Body {
   return { root, legs, claws };
 }
 
+function cat(): Body { const m = catModel(['#d8a068', '#fff0d8']); m.g.scale.setScalar(1.15); const root = new THREE.Group(); root.add(m.g); return { root, legs: [], tail: m.tail }; }
+
 /* ---------- lives ---------- */
 export interface Neighbor { def: NeighborDef; body: Body; path: Tile[]; dir: number; wait: number; then: (() => void) | null; say?: { text: string; left: number }; carry: ResKey | null; from: Building | null; hop: number; ph: number; told: string }
 export const neighbors: Neighbor[] = [];
 export function clearNeighbors() { for (const n of neighbors) scene.remove(n.body.root); neighbors.length = 0; }
 const here = (n: Neighbor) => tileUnder(n.body.root.position.x, n.body.root.position.z);
 function settle(def: NeighborDef, at: Tile) {
-  const body = def.id === 'hormiga' ? ant() : crab();
+  const body = def.id === 'hormiga' ? ant() : def.id === 'gato' ? cat() : crab();
   body.root.position.set(at.wx, topY(at), at.wz); body.root.traverse(o => { o.userData.neighbor = def.id; });
   scene.add(body.root);
   const n: Neighbor = { def, body, path: [], dir: 0.6, wait: 1.5, then: null, carry: null, from: null, hop: 0, ph: Math.random() * 6, told: '' };
@@ -108,6 +112,13 @@ function thinkCrab(n: Neighbor) {
   if (box && go(n, t => t === box, () => { collectAt(box); n.hop = 1.4; n.wait = 4; n.say = { text: '¡A ver qué trae!', left: 2.5 }; })) return;
   stroll(n, pier()?.tiles[0], true); if (Math.random() < 0.3) talk(n); n.wait = 3 + Math.random() * 5;
 }
+/** The cat strolls, naps, and once in a while leaves something it found. */
+function thinkCat(n: Neighbor) {
+  const r = Math.random();
+  if (r < 0.12 && nightK < 0.6) { const k = (['cuarzo', 'semilla', 'algas', 'carbon'] as ResKey[]).filter(q => !isFull(q)); if (k.length) { const p = n.body.root.position; gain(k[Math.floor(Math.random() * k.length)], 1, new THREE.Vector3(p.x, p.y + 0.6, p.z)); n.hop = 1; n.say = { text: '(te deja un regalo)', left: 3 }; n.wait = 40; return; } }
+  if (r < 0.5) { n.wait = 8 + Math.random() * 14; if (r < 0.2) n.say = { text: 'Zzz…', left: 4 }; return; }
+  const home = buildings.filter(isDone); stroll(n, home[Math.floor(Math.random() * home.length)]?.tiles[0]); n.wait = 4 + Math.random() * 6;
+}
 function talk(n: Neighbor) { n.say = { text: n.def.lines[Math.floor(Math.random() * n.def.lines.length)], left: 3 }; }
 function stroll(n: Neighbor, home?: Tile, shore = false) {
   const near = home || here(n); if (!near) return;
@@ -122,7 +133,7 @@ function arrivals() {
   for (const d of NEIGHBORS) {
     if (neighbors.some(n => n.def.id === d.id)) continue;
     const old = livesHere(d.id); if (!old && !d.ready()) continue;
-    const home = d.id === 'hormiga' ? store() || posts()[0] : pier() || store();
+    const home = d.id === 'hormiga' ? store() || posts()[0] : d.id === 'gato' ? buildings.find(isDone) : pier() || store();
     const at = (home && bfs(home.tiles[0], nextTo(home))?.pop()) || (home && landTiles().find(nextTo(home))) || null;
     if (!at || !walkable(at)) continue;
     const n = settle(d, at);
@@ -146,12 +157,13 @@ export function tickNeighbors(dt: number, T: number) {
     } else if (n.then) { const f = n.then; n.then = null; f(); }
     else {
       const it = here(n); if (it && !walkable(it)) { const o = bfs(it, walkable); if (o?.length) { const q = o[o.length - 1]; p.set(q.wx, topY(q), q.wz); } }   // something was built on top of it
-      n.wait -= dt * (nightK > 0.6 ? 0.25 : 1); if (n.wait <= 0) { n.wait = 1.5; if (n.def.id === 'hormiga') thinkAnt(n); else thinkCrab(n); }
+      n.wait -= dt * (nightK > 0.6 ? 0.25 : 1); if (n.wait <= 0) { n.wait = 1.5; if (n.def.id === 'hormiga') thinkAnt(n); else if (n.def.id === 'gato') thinkCat(n); else thinkCrab(n); }
     }
     const u = here(n), g = u ? topY(u) : p.y; n.hop = Math.max(0, n.hop - dt * 1.6);
     const base = g + Math.abs(Math.sin(n.hop * Math.PI)) * 0.22 * Math.min(1, n.hop); p.y += (base - p.y) * Math.min(1, dt * 14);
     b.root.rotation.y = angleLerp(b.root.rotation.y, n.dir, Math.min(1, dt * 9));
     b.legs.forEach((l, k) => { l.rotation.y = moving ? Math.sin(T * 16 + k * 2.1) * 0.45 : 0; l.rotation.z = moving ? Math.max(0, Math.sin(T * 16 + k * 2.1 + 1.5)) * 0.25 * (k < 3 ? 1 : -1) : 0; });
+    if (b.tail) b.tail.rotation.y = Math.sin(T * (moving ? 6 : 1.6) + n.ph) * 0.5;
     b.root.scale.y = 1 + Math.sin(T * 2.6 + n.ph) * 0.025;
     b.claws?.forEach((c, k) => { c.rotation.x = n.hop > 0 || n.say ? -0.9 + Math.sin(T * 9 + k * 2) * 0.35 : Math.sin(T * 1.6 + k) * 0.1; });
   }

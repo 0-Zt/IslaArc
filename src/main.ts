@@ -51,6 +51,7 @@ import { caveDebugMap } from './game/cave';
 import { tickCave, caveActive, enterCave, exitCave, caveAct, caveState, caveDebugFloor, switchLeader, tapCell, caveStepDir, caveFace, caveHold } from './game/cave';
 import { buildPeak, openPath, placeCaveMouth, tickCaveMouth, mouth, mouthTap } from './game/cavemouth';
 import { tickIslandLife } from './world/zonelife';
+import { keeperState } from './game/keeper';
 import { setExitPoint, enterZone, zoneId, ardSave, caveWarp, hondoSave } from './game/cave';
 import { tickTrader, trade, offers, traderHere } from './game/trader';
 import { GOALS, CHAPTERS, currentChapter } from './game/goals';
@@ -158,7 +159,13 @@ on('boardChanged', () => persist());
 on('beachChanged', () => persist());
 on('invented', () => persist());
 on('bottleRead', (i: number) => openMessage(i));
-on('story', (k: string) => openStory(k));
+/* one story at a time: if another one is being read, the next waits its turn */
+const storyQueue: string[] = []; let storyWait = 0;
+on('story', (k: string) => {
+  if (!storyQueue.length && !(sheetOpen() && document.querySelector('#sheet .story'))) { openStory(k); return; }
+  storyQueue.push(k); if (storyWait) return;
+  storyWait = window.setInterval(() => { if (sheetOpen()) return; const n = storyQueue.shift(); if (n) openStory(n); if (!storyQueue.length) { clearInterval(storyWait); storyWait = 0; } }, 300);
+});
 on('fishMode', (f: boolean) => { $('bottom').hidden = f || sailingActive(); });
 on('sailMode', (f: boolean) => { $('bottom').hidden = f; });
 on('fishCaught', () => persist());
@@ -192,6 +199,8 @@ function byOven() {
 }
 setExitPoint(() => { const p = pierTile(); return p ? new THREE.Vector3(p.wx, 0.5, p.wz) : null; }, 'barco');
 on('board', () => enterZone('barco'));
+/* the bell of the city, at dusk, once somebody has met who rings it (v0.30) */
+on('nightChanged', (night: boolean) => { if (!night || !S.flags.guardianVisto || caveActive()) return; setTimeout(() => { sfx('bell', 0.4); emit('toast', 'A lo lejos, bajo la montaña, suena la campana de la ciudad.'); }, 2500); });
 on('brumaNace', () => {
   if (S.crew.includes('bruma')) return;
   // she joins late: she already knows part of what the others learned
@@ -341,6 +350,7 @@ requestAnimationFrame(frame);
 /* debug hook for automated checks: open with #debug */
 if (location.hash === '#debug') {
   (window as any).__isla = {
+    keeperState, emit,
     get S() { return S; }, crew, buildings, trees, rocks, ancients, get mound() { return mound; }, grove: () => grove,
     renderer, camera, controls, order, tileAt, landTiles, checkGoals, pixelRatio,
     drawCalls: () => ({ terrain: terrainDrawCalls(), trees: treeDrawCalls(), frame: renderer.info.render.calls }),
